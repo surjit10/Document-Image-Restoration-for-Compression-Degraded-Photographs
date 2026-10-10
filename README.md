@@ -1,0 +1,61 @@
+# DIP Document Restoration
+
+Research implementation for comparing classical and learned restoration of
+compression-degraded document photographs.
+
+## Current status
+
+This repository is being implemented incrementally. The current increment
+contains:
+
+- the complete project directory layout;
+- explicit unresolved project decisions;
+- configuration loading and validation;
+- shared image and stage-result contracts;
+- RGB image loading and lossless PNG output;
+- explicit text normalization, CER, WER, and recovery metrics;
+- manifest/transcript validation and observed JPEG metadata extraction;
+- normalized DLT homography and inverse bilinear warping;
+- an environment diagnostic command; and
+- unit tests for the implemented foundation.
+
+No dataset, model checkpoint, experimental metric, or result is fabricated.
+Later phases remain unavailable until their real inputs and decisions exist.
+
+## Environment setup
+
+```bash
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python scripts/00_environment_check.py
+.venv/bin/python -m pytest
+```
+
+The current environment reuses compatible scientific packages already
+installed on this machine and keeps project-specific additions in `.venv`.
+Run `scripts/00_environment_check.py --all` to see dependencies that remain for
+future phases.
+
+Requirements are phase-specific so an unfinished phase does not pull large or
+hardware-specific packages into the environment:
+
+- `requirements.txt`: current foundation and test tools;
+- `requirements-classical.txt`: OpenCV and scikit-image;
+- `requirements-ocr.txt`: the Python Tesseract wrapper;
+- `requirements-app.txt`: Streamlit; and
+- `requirements-learned.txt`: PyTorch and torchvision.
+
+PyTorch is separate because its correct wheel depends on whether the target
+machine will use CPU or a particular CUDA build. Record that hardware decision
+before installing the learned-model requirements.
+
+Tesseract is a system program as well as a Python dependency. The environment
+check reports whether its executable is available.
+
+## Next required human decision
+
+Choose the primary messaging platform and record it in
+`project_decisions.yaml`. Then collect the five-pair pilot described in
+`reference/dataset` before channel-specific behavior is implemented.
+

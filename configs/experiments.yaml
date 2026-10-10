@@ -1,0 +1,18 @@
+schema_version: 1
+random_seed: null
+development_split: null
+final_test_split: null
+variants:
+  C0:
+    stage3: classical
+    stage4: classical
+  C3:
+    stage3: learned
+    stage4: classical
+  C4:
+    stage3: classical
+    stage4: learned
+  C34:
+    stage3: learned
+    stage4: learned
+

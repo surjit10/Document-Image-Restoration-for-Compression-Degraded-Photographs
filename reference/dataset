@@ -1,0 +1,127 @@
+# Easy Dataset Collection Guide
+
+## What to collect
+
+For every document, create one matched set:
+
+1. **Original image:** untouched phone-camera photo.
+2. **Transmitted image:** the same photo after normal image-mode transmission.
+3. **Transcript:** manually typed correct text from the document.
+
+Use one messaging platform for the main experiment. Do not use screenshots or substitute a downloaded dataset for the real transmitted images.
+
+## Required quantity
+
+Target **100 documents**. If that is not possible, collect at least **80**.
+
+| Type | Target | Minimum |
+| --- | ---: | ---: |
+| Clean printed pages | 25 | 20 |
+| Small printed text | 20 | 16 |
+| Low-contrast photocopies | 15 | 12 |
+| Tables or forms | 15 | 12 |
+| Handwritten pages | 15 | 12 |
+| Coloured stamps/signatures | 10 | 8 |
+| **Total** | **100** | **80** |
+
+Use synthetic, public-domain, or permitted documents. Do not use private IDs, medical records, bank details, or genuine personal signatures.
+
+## Start with only five documents
+
+First collect one example of each:
+
+- Clean print
+- Small text
+- Low contrast
+- Table or form
+- Handwriting
+
+Check these five pairs before collecting the rest. Confirm that the received files can be downloaded and are not screenshots.
+
+## File names and locations
+
+Give every document an ID such as `DOC_0001` and use it for all three files:
+
+```text
+data/raw/original/DOC_0001.jpg
+data/raw/transmitted/DOC_0001.jpg
+data/ground_truth/transcripts/DOC_0001.txt
+```
+
+Keep the real file extension. Do not rename a JPEG as PNG.
+
+## Repeat these steps for every document
+
+1. Assign the next document ID.
+2. Record its category from the table above.
+3. Photograph the complete page at the phone's normal resolution.
+4. Do not crop, edit, enhance, or re-save the photo.
+5. Copy it to `data/raw/original/`.
+6. Send that exact image through normal image mode.
+7. Download the received media file, not the chat preview.
+8. Save it to `data/raw/transmitted/` using the same ID.
+9. Open both files and confirm they show the same photograph.
+10. Type the correct text into the matching transcript file.
+
+Slight perspective, shadows, uneven lighting, and small text are allowed, but the complete page must remain visible.
+
+## Transcript rules
+
+- Type from the source document, not from OCR output.
+- Preserve numbers, capitals, and meaningful punctuation.
+- Transcribe tables row by row, from left to right.
+- Use `[UNREADABLE]` consistently for genuinely unreadable text.
+- Save as UTF-8 `.txt`.
+- Ask another person to check difficult transcripts when possible.
+
+Example:
+
+```text
+INVOICE
+Invoice Number: 10452
+Date: 10 October 2026
+Total: Rs. 850.00
+```
+
+## Information to record
+
+For each document, record:
+
+```text
+document_id, category, original_path, transmitted_path, transcript_path,
+platform_name, platform_version, transmission_date, capture_device,
+receiving_device, transcription_verified, pair_verified
+```
+
+The software will calculate hashes, dimensions, and JPEG metadata later. Never enter guessed values.
+
+## Required controls and final split
+
+- Send a documented subset through document/file mode. Use 10-20 images unless the team records a different count before collection.
+- Collect a small natural-photo control set. Use 10-15 original/transmitted pairs unless the team records a different count before collection.
+- For 100 documents, use 20 for development and 80 for final testing.
+- For 80 documents, use 16 for development and 64 for final testing.
+- Keep similar pages or pages from the same template in the same split.
+
+Use only the development set for parameter adjustment.
+
+## Pair completion checklist
+
+- [ ] Original image saved
+- [ ] Transmitted image saved
+- [ ] Same document and same photograph in both files
+- [ ] Neither image is a screenshot
+- [ ] Transcript saved and checked
+- [ ] Category and platform details recorded
+- [ ] No private or unapproved information included
+
+## Expected final result
+
+The recommended dataset contains:
+
+- 100 original images
+- 100 transmitted images
+- 100 verified transcripts
+- 100 manifest records
+
+Begin with the five pilot pairs. Collect the remaining documents while software development continues.

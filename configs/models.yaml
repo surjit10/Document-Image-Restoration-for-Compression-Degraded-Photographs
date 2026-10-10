@@ -1,0 +1,14 @@
+schema_version: 1
+stage3:
+  name: FBCNN
+  repository: https://github.com/jiaxi-jiang/FBCNN
+  checkpoint_path: null
+  checkpoint_sha256: null
+  verification_status: unverified
+stage4:
+  name: DE-GAN
+  repository: https://github.com/dali92002/DE-GAN
+  checkpoint_path: null
+  checkpoint_sha256: null
+  verification_status: unverified
+

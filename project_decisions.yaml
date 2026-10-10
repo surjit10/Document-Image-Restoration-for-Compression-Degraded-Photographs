@@ -1,0 +1,41 @@
+schema_version: 1
+project_title: "Classical vs. Learned: A Stage-wise Comparison of Document Image Restoration for Compression-Degraded Photographs"
+
+# Values remain null until they are chosen or measured. Null is intentional and
+# must never be interpreted as approval to use an arbitrary default.
+decisions:
+  primary_messaging_platform:
+    value: null
+    status: required_before_platform_pilot
+  platform_version:
+    value: null
+    status: measured_during_platform_pilot
+  source_capture_device:
+    value: null
+    status: required_before_platform_pilot
+  receiving_device:
+    value: null
+    status: required_before_platform_pilot
+  target_document_count:
+    value: null
+    allowed_range: [80, 100]
+    status: required_before_full_collection
+  development_document_count:
+    value: null
+    status: required_before_split_generation
+  split_random_seed:
+    value: null
+    status: required_before_split_generation
+  tesseract_language:
+    value: null
+    status: required_before_ocr_evaluation
+  tesseract_page_segmentation_mode:
+    value: null
+    status: selected_on_development_data
+  fbcnn_checkpoint:
+    value: null
+    status: unverified
+  degan_checkpoint:
+    value: null
+    status: unverified
+

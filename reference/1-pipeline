@@ -1,0 +1,2116 @@
+# Complete AI-Agent Implementation Blueprint
+
+DIP Final Project — End-to-end implementation specification based on your uploaded proposal
+
+Project: Classical vs. Learned: A Stage-wise Comparison of Document Image Restoration for Compression-Degraded Photographs
+
+I have analyzed your four-page proposal, including its problem statement, algorithms, dataset construction, experimental design, implementation responsibilities, and deliverables.
+
+The objective is to make the implementation deterministic, scientifically defensible, reproducible, and consistent from data collection to the final demonstration.
+
+This specification distinguishes three things:
+
+- Proposal requirements: What your submitted proposal explicitly commits to.
+- Implementation decisions: Additional engineering details necessary to build the project, which are not specified in the proposal.
+- Validation gates: Conditions an AI coding agent must verify before proceeding. An agent must never treat a suggested design choice as an experimentally verified result.
+
+The proposal includes four restoration stages, four main configurations (C0, C3, C4, C34), pretrained learned counterparts, OCR-based evaluation, and a reproducible demo application. The specification below preserves that structure.
+
+## 1. Final system architecture
+
+Original document photographs
+
+Full-resolution capture + verified ground-truth text
+
+Messaging-platform transmission
+
+Image mode / original-file control / JPEG header extraction / pair validation
+
+Stage 1 — Geometry correction
+
+Page detection → homography → skew fallback
+
+Stage 2 — Illumination correction
+
+Background estimation → illumination normalization → optional CLAHE
+
+Stage 3 — Classical
+
+Quantization-aware artifact repair
+
+Stage 3 — Learned
+
+Pretrained JPEG restoration model
+
+Stage 4 — Classical
+
+Sauvola + component cleanup
+
+Stage 4 — Learned
+
+Pretrained document binarization
+
+Tesseract OCR + evaluation engine
+
+CER · WER · Recovery fraction · Runtime · Failure analysis
+
+Demo application
+
+Upload, compare and inspect
+
+Experiment report
+
+Figures, metrics and conclusions
+
+### 1.1 What the system must achieve
+
+The completed system must be able to receive a document photograph degraded through an actual messaging-platform image-transmission channel, process it using a four-stage restoration pipeline, and measure whether downstream text recognition improves.
+
+It must also identify whether classical or learned processing is more effective at Stage 3 and Stage 4, without changing the other experimental conditions.
+
+Important: The project does not require demonstrating that deep learning is superior. A scientifically correct outcome is a defensible comparison showing which method works better, for which documents, and under which conditions.
+
+## 2. Critical issues to resolve before implementation
+
+The proposal is conceptually coherent, but there are several engineering and evaluation issues that would otherwise cause an AI agent to build an inconsistent project.
+
+| Issue                                                                      | Why it matters                                                            | Required resolution                                                        |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Target messaging platform is not named                                     | Different platforms and versions transform images differently             | Choose and record one primary channel before collection                    |
+| JPEG artifact repair occurs after geometry correction                      | Warping changes the original 8×8 JPEG block grid                          | Track original block coordinates; do not assume blocks remain aligned      |
+| Original and transmitted images have different resolutions                 | Direct pixel subtraction or patch pairing becomes invalid                 | Explicitly register pairs and establish common output coordinates          |
+| Handwriting is included                                                    | Tesseract may struggle even on originals                                  | Evaluate handwriting separately and report recognition limitations         |
+| Natural-photo control is proposed                                          | CER is not directly meaningful for photographs without text               | Use a separate, clearly defined image-quality control experiment           |
+| Learned model weights are not uniquely identified                          | The model may be unavailable or incompatible                              | Verify actual checkpoint loading and inference before pipeline integration |
+| Header-aware artifact repair is described but not mathematically specified | There is no unique mapping from quantization tables to filter strength    | Define a reproducible rule and validate it on a development set            |
+| Recovery fraction may be undefined                                         | Some images have no measurable OCR degradation                            | Define denominator-zero and other edge-case handling                       |
+| Patch-based U-Net training is described as inexpensive                     | Paired photographs do not automatically provide pixel-aligned supervision | Make training optional, following registration-quality checks              |
+| Four configurations must differ only by the intended stage                 | Hidden preprocessing changes invalidate comparison                        | Enforce identical shared stages, OCR settings, input data, and evaluation  |
+
+These are not reasons to abandon the project. They are the exact places where the implementation needs explicit contracts and safeguards.
+
+## 3. Freeze the project decisions before writing code
+
+The AI agent must create a `project_decisions.yaml` file. This is the source of truth for all implementation decisions.
+
+The following are recommended implementation choices, not facts established by the proposal.
+
+| Component                  | Implementation decision                                    |
+| -------------------------- | ---------------------------------------------------------- |
+| Programming language       | Python                                                     |
+| Classical image processing | OpenCV, NumPy, scikit-image for verification               |
+| Deep learning              | PyTorch                                                    |
+| Stage 3 learned model      | FBCNN                                                      |
+| Stage 4 learned model      | DE-GAN                                                     |
+| OCR engine                 | Tesseract LSTM                                             |
+| Demo application           | Streamlit                                                  |
+| Image metadata             | Pillow and JPEG header parsing                             |
+| Primary dataset            | 100 photographed English-language documents                |
+| Primary training strategy  | Pretrained inference, no in-house training required        |
+| Development/test split     | 20 development, 80 final evaluation documents              |
+| Experiment variants        | C0, C3, C4, C34                                            |
+| Image representation       | RGB `uint8`, with grayscale conversion only where required |
+| Main OCR metric            | Character Error Rate                                       |
+| Experiment random seed     | 42                                                         |
+| Development environment    | Python virtual environment or Kaggle notebook              |
+| GPU                        | Optional for pretrained model inference                    |
+| Primary platform           | Not specified in proposal — must be selected               |
+
+### 3.1 Pretrained model selection
+
+[Effortless JPEG Cleanup: Remove JPEG Artifacts Online & Free](https://images.openai.com/static-rsc-4/R6iUyRPqj7fGZF4G-dBhhqry2uOWlQD2CYa3St_8UBlRCCZ607rvEjOY-jzwd620yNemPehvsIj56hPjmaDFTZwG4NMW5VVr70-vgFynUCr-7IUjJOnfigzlhuaukjcDnl3STng1qdLRW7mwpPywtDAe9H2C8nPk07ITOafnNMU?purpose=inline)
+
+Stage 3: FBCNN
+
+Official repository: [jiaxi-jiang/FBCNN](https://github.com/jiaxi-jiang/FBCNN)
+
+Supports restoration of JPEG-compressed color and grayscale images, including real-world JPEG inputs. The public repository includes inference scripts and a model directory.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub
+
++1
+
+
+
+[GLADUnet: global-local attention and dynamic upsampling for ancient manuscript denoising and binarization | npj Heritage Science](https://images.openai.com/static-rsc-4/lTk4xwrsgbbZYEKSZDm08up712RjdvjjY2nhIPCDQOuMfGO8gUfQOdawq3-kQSx_VeDSbbcM2Zrq0g1GDXFSiV2L1k-og5ww42_mmf7QQgsp68RUyegdj0yuoMnT4gEAp9ch0dZ0y68mptWJ9Usx4AQU5BJvdkijLw4KDY34hXE?purpose=inline)
+
+Stage 4: DE-GAN
+
+Official repository: [dali92002/DE-GAN](https://github.com/dali92002/DE-GAN)
+
+A conditional-GAN-based document restoration and binarization model. The repository provides a weights link and inference instructions. Its code is GPL-3.0 and the authors specify academic-research-use restrictions.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+TPAMI journal · GitHub
+
++1
+
+
+
+These choices match the method families described in the proposal. However, the PDF does not identify precisely which papers correspond to its citation numbers `[12]` and `[13]`. Consequently, exact bibliographic correspondence cannot be asserted until the authors' intended references are checked.
+
+Before accepting either model, the agent must:
+
+1. Obtain its source code and checkpoint from the official source.
+2. Record the repository commit, checkpoint filename, SHA-256 hash, license, and required dependencies.
+3. Load the model successfully on CPU or GPU.
+4. Run one real document image through its original inference procedure.
+5. Confirm the image dimensions, color conventions, output range, and expected output type.
+6. Compare the wrapper's output against the original implementation on the same test input.
+7. Verify whether large images require tiling or padding.
+8. Record measured inference runtime and memory use.
+
+If this smoke test fails, do not continue by inventing a substitute neural network. Resolve compatibility or explicitly approve a documented alternative.
+
+# PART A — REPOSITORY AND DATA CONTRACTS
+
+## 4. Exact project folder structure
+
+The agent should create this structure first, before implementing the restoration algorithms.
+
+```
+
+dip-document-restoration/
+│
+├── README.md
+├── requirements.txt
+├── pyproject.toml
+├── .gitignore
+├── .env.example
+├── project_decisions.yaml
+│
+├── configs/
+│   ├── dataset.yaml
+│   ├── pipeline.yaml
+│   ├── ocr.yaml
+│   ├── models.yaml
+│   └── experiments.yaml
+│
+├── data/
+│   ├── raw/
+│   │   ├── original/
+│   │   ├── transmitted/
+│   │   ├── document_mode/
+│   │   └── natural_controls/
+│   ├── ground_truth/
+│   │   └── transcripts/
+│   ├── manifests/
+│   │   ├── documents.csv
+│   │   ├── channels.csv
+│   │   ├── splits.csv
+│   │   └── annotation_review.csv
+│   ├── processed/
+│   │   ├── metadata/
+│   │   ├── alignment/
+│   │   └── canonical/
+│   └── development/
+│
+├── models/
+│   ├── checkpoints/
+│   │   ├── fbcnn/
+│   │   └── degan/
+│   └── model_registry.json
+│
+├── src/
+│   ├── __init__.py
+│   │
+│   ├── core/
+│   │   ├── contracts.py
+│   │   ├── config.py
+│   │   ├── image_io.py
+│   │   ├── transforms.py
+│   │   ├── validation.py
+│   │   └── logging_utils.py
+│   │
+│   ├── dataset/
+│   │   ├── manifest.py
+│   │   ├── channel_metadata.py
+│   │   ├── jpeg_parser.py
+│   │   ├── pair_registration.py
+│   │   ├── transcript_validator.py
+│   │   ├── splits.py
+│   │   └── quality_checks.py
+│   │
+│   ├── stages/
+│   │   ├── geometry.py
+│   │   ├── homography.py
+│   │   ├── illumination.py
+│   │   ├── artifact_classical.py
+│   │   ├── artifact_learned.py
+│   │   ├── otsu.py
+│   │   ├── sauvola.py
+│   │   ├── binarization_classical.py
+│   │   └── binarization_learned.py
+│   │
+│   ├── models/
+│   │   ├── fbcnn_adapter.py
+│   │   ├── degan_adapter.py
+│   │   └── tiled_inference.py
+│   │
+│   ├── pipeline/
+│   │   ├── runner.py
+│   │   ├── variants.py
+│   │   ├── fallback_policy.py
+│   │   └── result.py
+│   │
+│   ├── evaluation/
+│   │   ├── ocr.py
+│   │   ├── text_normalization.py
+│   │   ├── edit_distance.py
+│   │   ├── metrics.py
+│   │   ├── recovery.py
+│   │   ├── experiments.py
+│   │   ├── ablations.py
+│   │   ├── failure_analysis.py
+│   │   ├── statistics.py
+│   │   └── plots.py
+│   │
+│   └── utils/
+│       ├── hashing.py
+│       ├── seeding.py
+│       └── timing.py
+│
+├── scripts/
+│   ├── 00_environment_check.py
+│   ├── 01_validate_dataset.py
+│   ├── 02_extract_metadata.py
+│   ├── 03_register_pairs.py
+│   ├── 04_prepare_canonical.py
+│   ├── 05_build_splits.py
+│   ├── 06_ocr_baselines.py
+│   ├── 07_verify_classical.py
+│   ├── 08_verify_pretrained.py
+│   ├── 09_run_development.py
+│   ├── 10_freeze_configuration.py
+│   ├── 11_run_final_experiments.py
+│   ├── 12_run_ablations.py
+│   └── 13_generate_report.py
+│
+├── tests/
+│   ├── test_contracts.py
+│   ├── test_channel_metadata.py
+│   ├── test_registration.py
+│   ├── test_homography.py
+│   ├── test_illumination.py
+│   ├── test_artifact_repair.py
+│   ├── test_otsu.py
+│   ├── test_sauvola.py
+│   ├── test_models.py
+│   ├── test_ocr.py
+│   ├── test_metrics.py
+│   ├── test_variants.py
+│   └── test_end_to_end.py
+│
+├── outputs/
+│   ├── runs/
+│   ├── metrics/
+│   ├── figures/
+│   ├── failure_cases/
+│   └── gallery/
+│
+├── app/
+│   └── streamlit_app.py
+│
+└── docs/
+    ├── dataset_protocol.md
+    ├── methodology.md
+    ├── model_sources.md
+    ├── experiment_protocol.md
+    ├── known_limitations.md
+    └── final_report.md
+
+```
+
+### Repository rules
+
+All implementation code must live in `src/`. Scripts should invoke code from `src/`, not duplicate algorithms.
+
+Original images, ground-truth transcripts, and pretrained model weights must not be overwritten by experiments.
+
+Every experimental run gets its own directory and configuration snapshot. Use PNG for intermediate images to prevent accidental recompression.
+
+The Git repository should track code, configuration, documentation, and small example artifacts. Large model files and potentially sensitive photographs should remain excluded unless licensing and consent permit publication.
+
+## 5. Shared image and pipeline contracts
+
+This is fundamental. If each stage invents its own interface, the project will become difficult to debug and compare.
+
+### 5.1 Image conventions
+
+Use one consistent convention throughout the custom project code.
+
+| Attribute                   | Contract                                                  |
+| --------------------------- | --------------------------------------------------------- |
+| Color image                 | `np.ndarray`, shape `(H, W, 3)`                           |
+| Color order                 | RGB                                                       |
+| Grayscale image             | Shape `(H, W)`                                            |
+| Image data type             | `uint8`                                                   |
+| Valid intensity range       | 0–255                                                     |
+| Foreground in binary output | Black = 0                                                 |
+| Background in binary output | White = 255                                               |
+| Image coordinate            | `(x, y)` = `(column, row)`                                |
+| Point coordinate system     | Top-left origin                                           |
+| Geometry homography         | Source pixels → canonical-page pixels                     |
+| Saved intermediate format   | PNG                                                       |
+| Failed operation            | Structured status and diagnostic, not silent substitution |
+
+OpenCV commonly expects BGR. Every OpenCV operation requiring a color order must explicitly convert between RGB and BGR. Never rely on implicit assumptions.
+
+### 5.2 Standard stage interface
+
+Conceptually, every stage implements:
+
+```
+process(image, context, config) -> StageResult
+```
+
+`StageResult` must contain:
+
+```
+{    "image": output_image,    "status": "success",    "method": "classical",    "parameters": {},    "runtime_ms": 0.0,    "warnings": [],    "diagnostics": {}}
+```
+
+Supported status values:
+
+- `success`: Operation completed normally.
+- `fallback`: Declared fallback was used.
+- `skipped`: Stage intentionally disabled by configuration.
+- `failed`: Stage could not produce valid output.
+
+The context must preserve the document identifier, source filename, transmission metadata, original dimensions, geometric transforms, estimated page mask, and prior stage diagnostics.
+
+An image processing operation should never silently change the image's color convention, dimensionality, coordinate system, or pixel data type.
+
+## 6. Dataset construction
+
+### 6.1 Required document distribution
+
+The proposal gives the following category counts. They total exactly 100, which is the recommended target.
+
+| Category                  | Target | Typical challenge                           |
+| ------------------------- | ------ | ------------------------------------------- |
+| Clean laser print         | 25     | Reference performance                       |
+| Small printed text        | 20     | Stroke loss after resizing                  |
+| Low-contrast photocopies  | 15     | Faint strokes and uneven background         |
+| Ruled tabular forms       | 15     | Text and table-line interference            |
+| Handwritten pages         | 15     | Stroke variation and recognition difficulty |
+| Colored stamps/signatures | 10     | Color and mixed-content handling            |
+| Total                     | 100    |                                             |
+
+Categories must be mutually exclusive in the primary manifest, even when a document has more than one difficulty. Secondary attributes such as `has_table`, `has_handwriting`, and `has_stamp` can describe overlapping properties.
+
+### 6.2 Acquisition protocol
+
+For each document:
+
+1. Obtain a document you are permitted to photograph and use in an academic dataset.
+2. Exclude actual identity numbers, patient data, signatures belonging to real individuals, and other private information unless you have appropriate permission. Prefer synthetic or consented material.
+3. Assign a unique `document_id`, such as `DOC_0001`.
+4. Record its primary category, optional secondary attributes, and source-generation method.
+5. Photograph the document once at the device's chosen native resolution.
+6. Retain the native file without editing, screenshots, cropping, or re-exporting.
+7. Transfer the native file into `data/raw/original/` through a byte-preserving path.
+8. Record its SHA-256 hash, dimensions, encoding, and capture information.
+9. Send that exact source file through the selected messaging platform using normal image mode.
+10. Retrieve the actual transmitted media file, not a screenshot of the displayed image.
+11. Save it in `data/raw/transmitted/`.
+12. Record the application, version, sending mode, date, source device, receiving device, and retrieval method.
+13. Extract the received file's actual dimensions and JPEG metadata.
+14. Where required, send the source using document/file mode and save the received file separately.
+15. Verify that the files are readable, correspond to the same photograph, and have not been mixed with another document.
+16. Create and review the ground-truth transcript.
+17. Mark acquisition and transcription status separately.
+
+Document/file mode is a control, not automatically proof of uncompressed transmission. Compare file hashes, dimensions, and encoding to determine whether the bytes were preserved.
+
+Do not generate an artificial JPEG image and label it as a real messaging-platform transmission.
+
+### 6.3 Platform validation pilot
+
+Because the proposal does not name a specific target platform, the agent must stop at this acquisition step until the platform is chosen.
+
+Before capturing the full dataset, process five representative photographs as a pilot.
+
+Inspect whether the platform actually:
+
+- Changes image dimensions.
+- Recompresses the image.
+- Modifies the JPEG quantization tables.
+- Changes chroma sampling.
+- Removes metadata.
+- Produces consistent processing for different input sizes.
+
+The 1600-pixel limit and 4:2:0 processing described in the proposal are hypotheses or previously reported channel characteristics, not values that should be hardcoded as universal behavior.
+
+Record the observed values and use them to define the actual experimental channel.
+
+### 6.4 Manifest schema
+
+Each document record must contain at least:
+
+```
+{
+  "document_id": "DOC_0001",
+  "category": "small_print",
+  "source_group_id": "SOURCE_0001",
+  "original_path": "data/raw/original/DOC_0001.jpg",
+  "transmitted_path": "data/raw/transmitted/DOC_0001.jpg",
+  "document_mode_path": null,
+  "transcript_path": "data/ground_truth/transcripts/DOC_0001.txt",
+  "platform": "REQUIRED",
+  "platform_version": "REQUIRED",
+  "transmission_mode": "image",
+  "original_sha256": "COMPUTED",
+  "transmitted_sha256": "COMPUTED",
+  "capture_device": "REQUIRED",
+  "page_aspect_ratio": null,
+  "transcription_verified": false,
+  "pair_verified": false,
+  "channel_metadata_status": "pending",
+  "split": null
+}
+```
+
+`null`, `REQUIRED`, and `COMPUTED` are placeholders to be populated from actual data. They must not appear as completed values in the final manifest.
+
+Store source images and associated metadata separately to avoid accidentally modifying raw evidence.
+
+### 6.5 Ground-truth transcription
+
+Ground truth is essential because CER and WER are meaningless without reliable reference text.
+
+Use the following protocol:
+
+1. Transcribe the intended visible textual content from the source document, not from a restoration output.
+2. Preserve numbers, meaningful punctuation, capitalization, and reading order.
+3. Normalize Unicode to NFC.
+4. Do not invent words that cannot be established from the source or a trusted digital master.
+5. Use a fixed rule for line endings and whitespace.
+6. Transcribe tables in a predeclared row-major order, including text inside cells.
+7. For handwriting, obtain a verified transcription or mark unreadable regions explicitly for exclusion from the text-scoring mask.
+8. For stamps, transcribe legible text only; do not claim to recognize the visual appearance of signatures.
+9. Have a second reviewer verify difficult records.
+10. Lock the transcription before running final experiments.
+
+A recognized-output transcript must never be used as its own ground truth.
+
+### 6.6 Dataset splitting
+
+Use a fixed, stratified split at the document level, not the patch level.
+
+| Category       | Development | Final test |
+| -------------- | ----------- | ---------- |
+| Clean print    | 5           | 20         |
+| Small print    | 4           | 16         |
+| Low contrast   | 3           | 12         |
+| Tables         | 3           | 12         |
+| Handwriting    | 3           | 12         |
+| Colored stamps | 2           | 8          |
+| Total          | 20          | 80         |
+
+The split table is an implementation decision, not an original proposal requirement.
+
+If two photographs were generated from the same source page, template, or near-duplicate text, keep them in the same group and split to prevent leakage. If grouping prevents this exact allocation, group integrity takes priority; report the actual counts.
+
+Use the development set for parameter selection and debugging. The final test set must remain untouched until configuration is frozen.
+
+### 6.7 JPEG channel metadata
+
+Before restoration, extract and store:
+
+- File format, width, and height.
+- Byte size and source hash.
+- JPEG quantization tables.
+- Mapping between image components and quantization tables.
+- Chroma-subsampling mode.
+- EXIF availability.
+- Original/transmitted dimension ratios.
+- Available color-profile information.
+- Extraction errors and missing-field flags.
+
+Pillow exposes JPEG quantization data, and its JPEG plugin provides a chroma-sampling helper. The metadata extraction module must verify which tables actually belong to which image components.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub
+
++1
+
+
+
+Compute descriptive quantities such as:
+
+\\[ r\_{\text{size}}=\frac{\text{transmitted bytes}}{\text{original bytes}} \\]
+
+\\[ r\_{\text{resolution}}= \frac{W_tH_t}{W_oH_o} \\]
+
+These are descriptive measurements, not restoration parameters by themselves.
+
+Do not infer an exact JPEG quality factor solely from file size. Quantization tables can support an estimated compression-severity score, but this estimate must be identified as an estimate.
+
+### 6.8 Pair registration and canonical reference coordinates
+
+The original and transmitted files may have different dimensions. Directly comparing pixel `(x,y)` across them is invalid unless their coordinate systems are aligned.
+
+Build `pair_registration.py` with the following operations:
+
+1. Decode both files.
+2. Produce grayscale copies for registration.
+3. Estimate an initial scale from dimensions.
+4. Detect and match stable image features using OpenCV.
+5. Reject ambiguous correspondences.
+6. Estimate a robust transformation, using RANSAC where applicable.
+7. Map the transmitted image onto the original photograph's coordinate system.
+8. Compute a valid-overlap mask.
+9. Calculate a registration-quality score.
+10. Save the transformation, match diagnostics, and overlap mask.
+11. Flag low-confidence pairs for manual inspection.
+
+For a simple resized copy, a scale-only model is preferable to an unnecessarily flexible transform. A homography should be used only when justified by observed changes.
+
+Document pixels outside the valid common area must be excluded from aligned pixel-fidelity comparisons.
+
+Create a common page-coordinate system, shared by both images, for controlled geometry and OCR evaluations. Retain the native-resolution files for the separate raw-image comparison.
+
+### Completion gate for Part A
+
+Before proceeding, the agent must verify that every included evaluation document has a valid original, transmitted file, transcript, category, and pair identifier; that the declared splits contain no source-group leakage; and that channel characteristics are recorded rather than assumed.
+
+If fewer than 100 pairs are available, the system can still run, but it must report the actual sample size. It must not fabricate missing images, transcripts, or results.
+
+# PART B — RESTORATION ALGORITHMS
+
+## 7. Stage 1 — Geometry correction
+
+Classical only · Custom homography estimation and warping
+
+### Objective
+
+Transform a photographed planar document into a front-facing rectangle suitable for subsequent filtering and OCR.
+
+[Wydruk A4 dwustronny kolorowy 1000 stron wysokiej jakości papier! Szybko • Cena, Opinie • Pozostałe 15486020512 • Allegro](https://images.openai.com/static-rsc-4/Z-R__JV3P7KhDbh3BVGkbFSBwlv49Zqz0_2VtoXgl4IbjaPshMCn3zigId_4lOCLn9yjANnVYkBrW6N2adeKNFMSjEL_7PpXZS7C_FQBfAg2jpRl1emfFYJdefvll4EpWrTLza7TNAarqweqcQajvJwiC4XBs_HFskFClFef3As?purpose=inline)
+
+Input photograph
+
+[#computervision | Antonio de Jesús Luna Macías](https://images.openai.com/static-rsc-4/uV7jubbvnPC282S2G7vB7qUt3fOcmGK4tbFcTtXj_G8hePP-Pz2OHxBN4Ea_60iwjXTvXnQPL8PRWD1eJPviqYEPKPiMYM7ouJhJpdVGeqT6KrEyiCsWogvqsxBX4ZAOfdegptteB5q6DRvveL9LF9FKCdfwb8j2XLQTCQiPc-o?purpose=inline)
+
+Page boundary
+
+[GitHub - singhkp98/openCV-scanner: Simple document scanner in C++ using OpenCV library · GitHub](https://images.openai.com/static-rsc-4/csA3iUPZ2G_XuFXVl277_MC6BfWp_edZ1St_vXAjPKhO4uC9HBn6H7SsQI89iJjGrto-4SN3cYKQLWcg30rMYwSZmK_vUu1rGSYd_VlyzWRzGxAVHg7BexM5B6OwRJe6i-tYXeD4n8k-2hSP-jVkC6IEZ-Fd8am4s_BQngLZHTw?purpose=inline)
+
+Rectified page
+
+### 7.1 Page detection algorithm
+
+Implement the following procedure in `geometry.py`.
+
+1. Receive the original RGB image and create a grayscale working copy.
+2. Preserve the original pixel coordinates.
+3. Downscale the working copy if necessary for efficient detection; save its scale factor.
+4. Apply a small Gaussian blur to suppress isolated noise.
+5. Run Canny edge detection.
+6. Use morphological closing to connect fragmented document boundaries where appropriate.
+7. Find external contours using `cv2.findContours`.
+8. Rank plausible contours by area.
+9. Approximate each contour using `cv2.approxPolyDP`.
+10. Identify candidate contours with four vertices.
+11. Reject self-intersecting, non-convex, degenerate, or implausibly small quadrilaterals.
+12. Reject candidates that fail a minimum page-area ratio.
+13. Score the remaining candidates by geometric plausibility, edge support, and boundary consistency.
+14. Select the best valid page candidate.
+15. Map corner coordinates back to full-resolution image coordinates.
+16. Order corners consistently: top-left, top-right, bottom-right, bottom-left.
+17. Record confidence and rejection reasons.
+
+Initial Canny thresholds, polygon approximation tolerance, and minimum contour-area ratio are development-set hyperparameters. They must be declared in configuration, not buried in the code.
+
+The agent should avoid blindly choosing the largest four-sided contour. A table, desk edge, or background object may also produce a quadrilateral.
+
+### 7.2 Homography estimation from scratch
+
+For corresponding source and target points, define:
+
+\\[ \begin{bmatrix} u\\\v\\\1 \end{bmatrix} \sim H \begin{bmatrix} x\\\y\\\1 \end{bmatrix} \\]
+
+where \\(H\\) is a \\(3\times3\\) projective transformation matrix.
+
+Implement normalized Direct Linear Transformation:
+
+1. Validate that the four source and target points are distinct and form nondegenerate quadrilaterals.
+2. Normalize source and target coordinates to improve numerical conditioning.
+3. Construct the \\(8\times9\\) homogeneous linear system from the four point correspondences.
+4. Solve it using SVD.
+5. Reshape the resulting vector into a \\(3\times3\\) matrix.
+6. Undo point normalization.
+7. Normalize the resulting homography using a safe nonzero scale.
+8. Verify invertibility and finite matrix values.
+9. Measure corner reprojection error.
+10. Reject ill-conditioned or invalid solutions.
+
+Verify the result against `cv2.getPerspectiveTransform` or OpenCV's equivalent transformation for the same points.
+
+### 7.3 Determine output page dimensions
+
+The target page must have consistent dimensions without arbitrarily stretching the page.
+
+Calculate:
+
+\\[ W=\max(d\_{TL,TR},d\_{BL,BR}) \\]
+
+\\[ H=\max(d\_{TL,BL},d\_{TR,BR}) \\]
+
+These are initial pixel-scale estimates. Use a known physical page aspect ratio when reliable metadata provides one; otherwise use the measured estimate and save it.
+
+For paired controlled comparisons, use a shared canonical page aspect ratio and canvas size for the original and transmitted versions.
+
+The canonical long-edge limit should be recorded in configuration. A proposed starting value is 1600 pixels, but it is a preprocessing decision, not a claim about the transmission platform.
+
+Avoid unrecorded upscaling or changing page dimensions between configurations.
+
+### 7.4 Inverse warping from scratch
+
+For each target pixel `(u,v)`:
+
+1. Use \\(H^{-1}\\) to compute the corresponding source coordinate `(x,y)`.
+2. Handle invalid homogeneous division.
+3. Identify neighboring source pixels.
+4. Interpolate the color using bilinear interpolation.
+5. Use an explicit white border value for pixels outside the valid source domain.
+6. Return the warped RGB image.
+7. Return a valid-source mask alongside it.
+8. Preserve the source-to-canonical homography.
+
+Do not compute forward mappings that leave unfilled holes without a defined reconstruction method.
+
+### 7.5 Fallback logic
+
+```
+
+IF valid page quadrilateral exists:
+    Estimate homography
+    Validate homography
+    IF valid:
+        Perform perspective warp
+        status = success
+    ELSE:
+        Attempt skew fallback
+ELSE:
+    Attempt skew fallback
+
+Skew fallback:
+    Detect approximately horizontal text lines
+    Estimate dominant small rotation angle
+    Reject low-confidence or extreme estimates
+    IF confidence sufficient:
+        Rotate with white padding
+        status = fallback
+    ELSE:
+        Return unchanged image
+        status = fallback
+        warning = "Geometry could not be corrected"
+
+```
+
+A skew-only fallback can correct rotation, not perspective distortion. The report must distinguish these outcomes.
+
+For the core four-configuration comparison, Stage 1 executes once per document under frozen settings, and its intermediate result is reused across C0, C3, C4, and C34.
+
+### Stage 1 validation
+
+Test:
+
+- Normal upright pages.
+- Rotated pages.
+- Perspective-distorted pages.
+- Low-contrast page boundaries.
+- Cropped pages.
+- Pages containing tables.
+- Images with multiple rectangular objects.
+- Images without a detectable document.
+
+Verify custom warping against OpenCV under the same interpolation and border conventions. Save error statistics, not just visual screenshots.
+
+Stage 1 acceptance: valid output dimensions, finite homography, consistent point ordering, documented fallback behavior, and passing synthetic-transform tests.
+
+## 8. Stage 2 — Illumination correction
+
+Classical only · Background field estimation
+
+### Objective
+
+Reduce shadows, gradients, and uneven illumination while preserving document text and colored information where possible.
+
+[Robust Combined Binarization Method of Non-Uniformly Illuminated Document Images for Alphanumerical Character Recognition | MDPI](https://images.openai.com/static-rsc-4/0izo8rFXd4-SAoYBXcldHc2K07pyaOUtb3-4PSKTyD6xAZuXDoTGngOwoVqYj05r1AGdD7DXWAiAWVYnZJ135h9iQdzKml97FsOOcVuDCeg5yqKPfgL_eXeqPtMjBkmTRIEkFbwlY-FmA3Q7Gc_nFNZfbSkAdL-seHRZ9IqRtbk?purpose=inline)
+
+Uneven illumination
+
+[Remove Shadow from Photo Online Free | AI Shadow Remover](https://images.openai.com/static-rsc-4/lCXbv4lv9JCd0iOLDM_1afz47GrjmEgdoAsSia2ApvMXEVI6Ge5fLXgCIGGMB2DnprXQRNCguw4BTe-yoMvkaRmjZhRKLWV5l_MSrRA6CaTyvz5VhY7m4jnCpomh2i3xeLK3UfluZVMYKTXEqAOnDxi1ZHNlxsnI7UFPMoY8gD0?purpose=inline)
+
+Normalized illumination
+
+### 8.1 Background estimation
+
+The proposal lists morphological opening or median filtering. There is an important polarity distinction.
+
+For conventional dark text on a bright page, a sufficiently large morphological closing is often more appropriate for estimating the bright background because it suppresses small dark foreground structures.
+
+Opening may be appropriate for the opposite polarity. A large median filter is another usable alternative.
+
+The agent must implement the selection explicitly:
+
+1. Convert the image to grayscale for background estimation.
+2. Detect probable background polarity.
+3. Estimate text or stroke scale from connected components or projection statistics.
+4. Choose a background-filter support substantially larger than ordinary characters.
+5. For dark-on-light pages, use grayscale morphological closing or large-support median filtering.
+6. For light-on-dark pages, use a suitable polarity-adjusted procedure.
+7. Smooth the estimated illumination field to avoid abrupt boundaries.
+8. Clamp near-zero background estimates to a safe positive minimum.
+9. Store the illumination field as a diagnostic image.
+
+Never use a fixed small kernel that mistakenly treats character strokes as background.
+
+### 8.2 Illumination normalization
+
+For grayscale intensity \\(I(x,y)\\) and estimated background \\(B(x,y)\\), calculate:
+
+\\[ I\_{\text{corrected}}(x,y) = \operatorname{clip} \left( \frac{I(x,y)}{\max(B(x,y),\epsilon)} \cdot b\_{\text{target}}, 0,255 \right) \\]
+
+where \\(b\_{\text{target}}\\) is a reference background level derived from the image or a fixed configured target.
+
+The implementation must define the epsilon value, background-estimation parameters, output range, and clipping behavior.
+
+For RGB input, calculate a common illumination-correction factor from luminance and apply it consistently to the color channels to avoid uncontrolled color shifts.
+
+### 8.3 CLAHE
+
+CLAHE is optional.
+
+Do not enable it automatically for all images. It can increase local contrast but may also amplify JPEG ringing or noise.
+
+Recommended protocol:
+
+- Start with CLAHE disabled.
+- Evaluate CLAHE enabled and disabled on development images.
+- Choose one frozen default based on development CER and visible failure cases.
+- Keep that choice identical across all main experimental configurations.
+
+### 8.4 Safety rules
+
+If illumination estimation produces nonfinite values, unstable background measurements, severe clipping, or an invalid output, return a documented fallback. The safest fallback is the unchanged Stage 1 image.
+
+Every decision must be recorded.
+
+### Stage 2 validation
+
+Construct synthetic tests with known smooth illumination gradients and known clean images.
+
+Check whether normalization decreases low-frequency background variation without destroying thin strokes.
+
+Also measure the effect on CER, because a visually brighter image may still be worse for OCR.
+
+## 9. Stage 3 — Compression-artifact repair
+
+This is the most technically sensitive stage of the project.
+
+The classical version must be implemented by the team. The learned version uses a pretrained model. Both must accept the same Stage 2 output and produce comparable RGB images.
+
+### 9.1 Understand what needs repairing
+
+[Artifact on export, black halo fringe along objects | Community](https://images.openai.com/static-rsc-4/Q6q9CjZaOlc7pufp42mBzjXIhQsgqbCwL3NxOwnGZlmmzCQjaFytTXqd7kaQUOaFuBG-iq93_WPvscOiUqAhz7ibACFFS-Bz9mI5CnTojLb-oMl2sKYzI2zBJ8I-andLCD89HBM6ohMIhP3nR_R9nghdScg2D78nbjB-xLqE8m0?purpose=inline)
+
+Block artifacts and ringing around strokes
+
+[Printed word TOTAL](https://images.openai.com/static-rsc-4/3kjLkM421v3AMlanYnitUhR9qgs29KP-umKjaAJh2iEjIXFMyOxD83EL4wdxkrLKVBgBdOX96WpWQJrNckQVHDVwlt244KRYjCnh8vPGju5TUEm_FlretrgVpPUdcFaBcBC3gtMABV_0rBBVWyZ3wgBst7-GoJeJ3tNH2m8bpkZs--x0EgxZIagLX3JHOhNU?purpose=inline)
+
+Desired detail preservation
+
+JPEG compression can introduce blocking and ringing, particularly around character edges. However, genuinely lost information cannot always be recovered.
+
+Stage 3 should suppress artifacts while preserving readable characters, not invent missing text or maximize visual smoothness.
+
+### 9.2 Critical coordinate-system correction
+
+In the received JPEG file, compression blocks originally occupy regular 8×8 DCT positions.
+
+After Stage 1's projective warp, those block boundaries no longer generally occur at regular multiples of eight in the rectified image.
+
+This means the following implementation would be incorrect:
+
+```
+# Incorrect after perspective warpingif x % 8 == 0:    smooth_pixel()
+```
+
+Instead, construct a block-boundary mask in the received image's original pixel coordinates, then transform that mask using the same Stage 1 homography.
+
+The mask must originate from the received JPEG's actual coordinate grid, not the higher-resolution original photograph.
+
+This resolves the conflict between the proposed stage order and the header-aware Stage 3 method.
+
+### 9.3 Classical artifact repair: exact logical pipeline
+
+Implement `artifact_classical.py` in this order.
+
+A. Read transmission metadata
+
+- Load quantization matrices.
+- Identify luminance and chrominance tables.
+- Read sampling mode.
+- Confirm the source was JPEG.
+- Validate matrix sizes and values.
+- Detect absent or unsupported metadata.
+
+B. Estimate compression severity
+
+Construct a scalar from the luminance quantization table, such as a selected high-frequency coefficient statistic.
+
+For example:
+
+\\[ q\_{\text{severity}} = \frac{1}{|\mathcal F|} \sum\_{(u,v)\in \mathcal F} Q_Y(u,v) \\]
+
+Here, \\(\mathcal F\\) is a fixed, predeclared set of relatively high-frequency DCT positions.
+
+This is a heuristic severity descriptor. It is not an exact estimate of lost text information.
+
+Pillow's table ordering must be handled correctly; do not confuse natural frequency ordering with JPEG zigzag ordering.
+
+C. Construct the transformed block-boundary mask
+
+1. Obtain the received JPEG dimensions.
+2. Construct a binary mask marking JPEG block boundaries.
+3. Use the exact saved source-to-canonical geometric transform.
+4. Warp the mask into Stage 3's coordinates.
+5. Allow a small boundary neighborhood to account for interpolation.
+6. Set invalid or out-of-page pixels to zero.
+7. Save the resulting mask for visual debugging.
+
+D. Estimate text-edge strength
+
+Use Sobel or another stable gradient operator to construct a normalized edge-strength map.
+
+Strong genuine text edges should receive more conservative smoothing.
+
+E. Create a filtered candidate
+
+Use a documented edge-preserving filter such as OpenCV bilateral filtering.
+
+The filtered candidate should not directly replace the entire image.
+
+F. Calculate spatial blending strength
+
+A concrete implementable rule is:
+
+\\[ \alpha(x,y) = \alpha\_{\max} \cdot S(q\_{\text{severity}}) \cdot M(x,y) \cdot E(x,y) \\]
+
+Where:
+
+- \\(S\\) maps the quantization statistic to a bounded severity value.
+- \\(M\\) is the transformed JPEG-boundary neighborhood mask.
+- \\(E\\) reduces smoothing near strong image edges.
+- \\(\alpha\_{\max}\\) caps smoothing strength.
+
+Use:
+
+\\[ I\_{\text{out}} = (1-\alpha)I\_{\text{in}} + \alpha I\_{\text{filtered}} \\]
+
+The exact clipping range, edge-protection function, severity mapping, and filter parameters must be set in a configuration file, selected on the development set, and then frozen.
+
+The proposal does not provide a unique analytic mapping from quantization values to optimal filter strength. Therefore the agent must not invent a supposedly established physical formula. It should implement and document a quantization-informed heuristic, plus a fixed-strength baseline.
+
+G. Handle chroma
+
+For colored documents, decoded JPEG chroma has already been upsampled by the decoder.
+
+An optional luminance-guided chroma refinement can reduce chromatic artifacts, but it cannot uniquely reconstruct chroma information destroyed by subsampling.
+
+This option must be disabled for the main text-recognition comparison unless its benefit has been evaluated on development data.
+
+H. Handle missing metadata
+
+If the image is not JPEG or quantization tables are unavailable:
+
+- Use a declared metadata-free conservative filtering configuration.
+- Mark `metadata_missing`.
+- Do not claim that quantization-aware processing occurred.
+- Do not substitute fabricated quantization tables.
+
+### 9.4 Classical Stage 3 pseudocode
+
+```
+def restore_artifacts_classical(image, context, cfg):    metadata = context.jpeg_metadata    if metadata.is_valid_jpeg:        severity = estimate_quantization_severity(            metadata.luma_qtable,            cfg        )        block_mask = build_source_jpeg_block_mask(            context.source_width,            context.source_height        )        block_mask = warp_mask(            block_mask,            context.source_to_canonical,            output_size=image.shape[:2]        )        strength = severity_to_strength(severity, cfg)        mode = "quantization_aware"    else:        block_mask = None        strength = cfg.missing_metadata_strength        mode = "metadata_free_fallback"    filtered = edge_preserving_filter(image, cfg)    edge_map = calculate_edge_strength(image, cfg)    alpha = calculate_blending_map(        block_mask,        edge_map,        strength,        cfg
+```
+
+The pseudocode specifies the required functions, not a claim that those functions already exist.
+
+### 9.5 Stage 3 learned: FBCNN wrapper
+
+Implement `fbcnn_adapter.py`.
+
+Algorithm:
+
+1. Load the exact verified checkpoint.
+2. Call `model.eval()`.
+3. Disable gradients with `torch.inference_mode()`.
+4. Convert RGB input to the model's expected tensor format.
+5. Normalize exactly as required by the original implementation.
+6. Use the model's published real-JPEG inference procedure.
+7. Apply padding or tiled inference only after confirming compatibility.
+8. Run the forward pass.
+9. Convert the model output back to RGB `uint8`.
+10. Crop padding and reconstruct the original spatial dimensions.
+11. Validate the result.
+12. Record runtime and inference settings.
+
+The Stage 3 learned model should not secretly perform additional thresholding, OCR, or geometry correction.
+
+If FBCNN's internally predicted compression control can be adjusted, freeze that policy before final testing. Do not tune it separately for individual test documents using their ground-truth OCR results.
+
+### 9.6 Fairness rule
+
+Both Stage 3 methods must receive:
+
+```
+Input = exact same Stage 2 RGB image
+Output = RGB image with the same dimensions
+```
+
+The classical method can use JPEG header information, because that is explicitly part of the proposed comparison. The learned blind method receives pixels only.
+
+This asymmetry must be disclosed: the comparison is between a metadata-informed classical algorithm and a blind pretrained learned model, not between methods with identical information access.
+
+### Stage 3 validation
+
+Test strong and weak JPEG compression, documents with original camera JPEG artifacts, colored ink, non-JPEG uploads, images warped by homography, and images with tiny text.
+
+Also verify that the classical repair does not uniformly blur characters and that neither learned nor classical code silently changes page dimensions.
+
+## 10. Stage 4 — Binarization
+
+Stage 4 receives an RGB document image from Stage 3 and produces a black-and-white image.
+
+It must not alter the dimensions or reading orientation.
+
+### 10.1 Classical baseline: Otsu
+
+Implement Otsu thresholding from scratch.
+
+1. Convert RGB to grayscale.
+2. Build a 256-bin intensity histogram.
+3. Normalize to probabilities.
+4. Compute cumulative class probabilities.
+5. Compute cumulative intensity means.
+6. For each valid threshold, calculate between-class variance.
+7. Choose the threshold maximizing that variance.
+8. Return black foreground and white background.
+
+Use:
+
+\\[ \sigma_b^2(t) = \omega_0(t)\omega_1(t) \big(\mu_0(t)-\mu_1(t)\big)^2 \\]
+
+Handle empty intensity classes, uniform images, and ties deterministically.
+
+Verify the custom result against OpenCV's Otsu implementation under the same threshold convention.
+
+Otsu remains an internal classical baseline, while Sauvola is the main Stage 4 classical method.
+
+### 10.2 Main classical method: Sauvola
+
+Use local mean and standard deviation.
+
+\\[ T(x,y)=m(x,y)\left[ 1+k\left(\frac{s(x,y)}{R}-1\right) \right] \\]
+
+Recommended initial implementation parameters, subject to development-set selection:
+
+| Parameter        | Starting setting                      |
+| ---------------- | ------------------------------------- |
+| Threshold method | Sauvola                               |
+| Window           | 35×35                                 |
+| \\(k\\)          | 0.2                                   |
+| \\(R\\)          | 128 for 8-bit intensity               |
+| Padding          | Reflect                               |
+| Foreground       | Pixel intensity below local threshold |
+| Output           | 0 or 255                              |
+
+These values are initial engineering settings, not optimized values promised by the proposal.
+
+### 10.3 Integral-image implementation
+
+The proposal explicitly commits to an integral-image implementation.
+
+For grayscale image \\(I\\), compute:
+
+\\[ S(x,y)=\sum\_{i\le x,j\le y}I(i,j) \\]
+
+\\[ S_2(x,y)=\sum\_{i\le x,j\le y}I(i,j)^2 \\]
+
+Use these to obtain local mean and variance in constant time per pixel after preprocessing.
+
+Required details:
+
+1. Convert input to a sufficiently precise floating-point or integer accumulator type.
+2. Apply explicit border padding.
+3. Build integral images with a zero-padded top row and left column.
+4. Compute window sums using four integral-image references.
+5. Calculate mean and mean of squared values.
+6. Clamp small negative variances caused by floating-point error to zero.
+7. Compute local standard deviation.
+8. Calculate the Sauvola threshold.
+9. Produce the binary image.
+10. Confirm that output dimensions exactly equal input dimensions.
+
+Compare the custom threshold map and binary output with `skimage.filters.threshold_sauvola`.
+
+### 10.4 Morphological cleanup
+
+Cleanup must be conservative.
+
+A simple global rule such as deleting all connected components smaller than 10 pixels can remove periods, decimal points, quotation marks, and dots over `i` and `j`.
+
+Use:
+
+1. Connected-component labeling on the black foreground.
+2. Record each component's area, bounding box, aspect ratio, and local context.
+3. Identify isolated noise candidates.
+4. Preserve components near larger components on the same text line.
+5. Preserve plausible punctuation and character fragments.
+6. Remove only components meeting the frozen noise criteria.
+7. Apply morphological operations only when they demonstrably help development-set OCR.
+
+Do not apply aggressive opening or closing globally without measuring whether strokes merge or break.
+
+### 10.5 Learned binarization: DE-GAN
+
+Implement `degan_adapter.py` using the verified model's actual preprocessing and output conventions.
+
+The wrapper must:
+
+1. Accept the same Stage 3 RGB input as Sauvola.
+2. Prepare input tensors exactly as required by the pretrained checkpoint.
+3. Process large images without aspect-ratio distortion.
+4. Obtain the binarization prediction.
+5. Convert its output to the shared `0/255` binary convention.
+6. Remove padding and preserve input dimensions.
+7. Record whether any patch stitching or postprocessing was required.
+
+If the model produces probabilities or continuous-valued enhancement outputs, define and freeze the conversion into a binary image.
+
+Do not assume that a network's output threshold should always be 0.5 without first checking how the pretrained implementation is intended to work.
+
+### 10.6 Tiled learned inference
+
+If image dimensions exceed model limits:
+
+1. Determine the expected network input size from its actual architecture.
+2. Pad the image without rescaling the full document into a tiny square.
+3. Generate overlapping tiles.
+4. Process each tile.
+5. Combine continuous outputs using overlap weighting where appropriate.
+6. Apply final thresholding after reconstruction if the model exposes continuous scores.
+7. Crop away padding.
+8. Confirm no visible seams or missing image regions.
+
+Tile size and overlap must be validated and frozen.
+
+### Stage 4 validation
+
+Test low contrast, uniform white pages, uniform dark images, isolated punctuation, very small text, table grid lines, rotated writing, handwriting, and colored text.
+
+Stage 4 acceptance: binary output, correct dimensions, verified custom Otsu/Sauvola implementations, stable cleanup behavior, and reproducible learned inference.
+
+# PART C — PIPELINE ORCHESTRATION AND EVALUATION
+
+## 11. Configuration runner
+
+The project must not have four independently implemented pipelines. It should have one pipeline runner with configurable Stage 3 and Stage 4 strategies.
+
+This ensures that changing an algorithm does not accidentally change another stage.
+
+### 11.1 Main experimental configurations
+
+| Configuration | Stage 1   | Stage 2   | Stage 3   | Stage 4   |
+| ------------- | --------- | --------- | --------- | --------- |
+| C0            | Classical | Classical | Classical | Classical |
+| C3            | Classical | Classical | FBCNN     | Classical |
+| C4            | Classical | Classical | Classical | DE-GAN    |
+| C34           | Classical | Classical | FBCNN     | DE-GAN    |
+
+These are the four configurations specified in Section 2.3 of the proposal.&#x20;
+
+DIP_proposal.pdf
+
+
+
+### 11.2 Configuration file
+
+```
+
+experiment:
+  seed: 42
+  image_type: RGB
+  save_intermediates: true
+  fail_on_unexpected_error: true
+
+geometry:
+  method: custom_homography
+  fallback: hough_skew
+  border_value: 255
+  canonical_max_edge: 1600
+
+illumination:
+  method: adaptive_background_field
+  clahe_enabled: false
+
+artifact:
+  classical: quantization_aware_filter
+  learned: fbcnn
+  use_chroma_refinement: false
+
+binarization:
+  classical: sauvola
+  learned: degan
+  sauvola_window: 35
+  sauvola_k: 0.2
+  sauvola_R: 128
+
+ocr:
+  engine: tesseract
+  language: eng
+  oem: 1
+  psm: 3
+
+variants:
+  C0:
+    stage3: classical
+    stage4: classical
+  C3:
+    stage3: learned
+    stage4: classical
+  C4:
+    stage3: classical
+    stage4: learned
+  C34:
+    stage3: learned
+    stage4: learned
+
+```
+
+This is the initial skeleton. Before final evaluation, the agent must extend it with every operative parameter, including contour thresholds, illumination support, quantization-severity mapping, bilateral filter settings, component-cleanup rules, learned inference tile settings, and model identifiers.
+
+A configuration is not frozen until every parameter influencing an output is recorded.
+
+### 11.3 Runner pseudocode
+
+```
+def run_pipeline(image, context, config, variant):    results = {}    # Stage 1: shared geometry    s1 = geometry_correction(        image, context, config.geometry    )    results["stage1"] = s1    # Stage 2: shared illumination    s2 = illumination_correction(        s1.image, context, config.illumination    )    results["stage2"] = s2    # Stage 3: selectable repair    if variant.stage3 == "classical":        s3 = restore_artifacts_classical(            s2.image, context, config.artifact        )    else:        s3 = restore_artifacts_learned(            s2.image, context, config.artifact        )    results["stage3"] = s3    # Stage 4: selectable binarization    if variant.stage4 == "classical":        s4 = binarize_classical(            s3.image, context, config.binarization        )    else:        s4 = binarize_learned(            s3.image, context, config.binarization
+```
+
+In production code, every stage call must include the structured validation and error-handling wrapper described earlier.
+
+### 11.4 Reuse of intermediate results
+
+The four configurations share some computations.
+
+For a single document:
+
+```
+Transmitted image
+        |
+        S1
+        |
+        S2
+       /  \
+  S3 classic    S3 learned
+     |   |          |   |
+ S4 classic  S4 learned  S4 classic  S4 learned
+     |           |           |          |
+     C0          C4          C3         C34
+```
+
+The renderer should cache Stage 1 and Stage 2, then each distinct Stage 3 output.
+
+Cache entries must depend on image hash, algorithm version, configuration hash, model hash where relevant, and stage dependencies. Changing a parameter must invalidate all dependent outputs.
+
+For the main experiment, use the same cached Stage 1 and Stage 2 arrays across configurations. This avoids unnecessary computation and guarantees identical shared inputs.
+
+Do not cache outputs using just the document filename.
+
+### 11.5 Failure handling
+
+Distinguish between expected classical fallbacks and unexpected model failures.
+
+For example, a missing page contour may trigger the documented skew fallback. But if DE-GAN fails to load, the agent must not silently run Sauvola and label the output `C4`.
+
+The experiment runner should:
+
+- Record a failed run.
+- Retain the traceback.
+- Continue to the next independent document if safe.
+- Mark the current configuration result as missing.
+- Report the failed count.
+- Avoid substituting a different method under the same experiment label.
+
+For statistical comparisons, use paired documents for which both compared methods have valid results. Also disclose the complete failure rate.
+
+## 12. Evaluation engine — build before restoration
+
+This ordering is an explicit requirement in your proposal, Section 2.5. The implementation must create the evaluation engine and validate it using input images before implementing the restoration algorithms.&#x20;
+
+DIP_proposal.pdf
+
+
+
+### 12.1 Standard OCR wrapper
+
+Implement `ocr.py`.
+
+Input: RGB or grayscale image.
+
+Output:
+
+```
+{
+  "text": "Recognized text goes here",
+  "engine": "tesseract",
+  "language": "eng",
+  "oem": 1,
+  "psm": 3,
+  "runtime_ms": 0.0,
+  "status": "success"
+}
+```
+
+Use fixed OCR settings for all variants of the same document.
+
+Tesseract supports different page segmentation modes for different layouts. Since this study includes tables, handwriting, and printed text, choose the primary mode on development data, then freeze it. The starting choice above is automatic page segmentation, PSM 3.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://tesseract-ocr.github.io\&sz=32)
+
+tessdoc
+
+
+
+Do not adjust OCR configuration separately for C0, C3, C4, and C34 to maximize their individual results.
+
+### 12.2 Text normalization
+
+Before CER/WER calculation, normalize both the ground truth and predicted text using one function.
+
+Recommended primary policy:
+
+1. Unicode NFC normalization.
+2. Normalize line endings.
+3. Convert repeated whitespace, including line breaks, to a single space.
+4. Strip whitespace at the beginning and end.
+5. Preserve letter case.
+6. Preserve numbers.
+7. Preserve punctuation.
+8. Preserve spelling exactly.
+
+This measures textual content without treating different line wrapping as character mistakes.
+
+Because table reading order and paragraph segmentation can still differ, report layout-related failures separately.
+
+### 12.3 Character Error Rate
+
+Define:
+
+\\[ \mathrm{CER}=\frac{S+D+I}{N} \\]
+
+Where:
+
+- \\(S\\): Character substitutions.
+- \\(D\\): Character deletions.
+- \\(I\\): Character insertions.
+- \\(N\\): Number of characters in normalized ground truth.
+
+Use Levenshtein edit distance.
+
+Example:
+
+Ground truth: `DOCUMENT`
+
+OCR: `DOCUM3NT`
+
+There is one substitution across eight characters:
+
+\\[ \mathrm{CER}=\frac{1}{8}=0.125 \\]
+
+Important edge cases:
+
+- CER may exceed 1 when many extra characters are inserted.
+- Empty OCR with nonempty ground truth produces CER = 1.
+- Empty ground truth should be rejected for the main document-text evaluation, rather than causing division by zero.
+- Failed OCR is not automatically equivalent to an empty successful recognition.
+
+### 12.4 Word Error Rate
+
+Use:
+
+\\[ \mathrm{WER}=\frac{S_w+D_w+I_w}{N_w} \\]
+
+Tokenize the normalized text according to a single documented whitespace/tokenization policy.
+
+For the main project, CER is usually more informative for compression-damaged small characters, but WER shows how character mistakes affect complete words.
+
+### 12.5 Three reference points
+
+For each document, compute:
+
+| Reference             | Input                                 | Purpose                        |
+| --------------------- | ------------------------------------- | ------------------------------ |
+| Original reference    | Untransmitted original photograph     | Original-input OCR performance |
+| Transmission baseline | Transmitted image without restoration | Raw degradation baseline       |
+| Restored result       | Output from C0, C3, C4, or C34        | Performance after restoration  |
+
+The proposal calls the original reference a "Ceiling." In the implementation, store it as `original_reference` because the original image is not guaranteed to achieve the lowest possible CER.
+
+Keep native-resolution raw results for the main deployment-oriented comparison.
+
+### 12.6 Separate channel-loss measurement from restoration benefit
+
+This distinction prevents a major scientific confound.
+
+Suppose perspective correction improves recognition by 20% even on a photograph that has never been transmitted.
+
+If the restored transmitted photograph improves by the same amount, that improvement may be due to geometry correction rather than recovery of transmission losses.
+
+Therefore implement two analyses.
+
+Analysis A: Channel-only degradation
+
+Use aligned, common-coordinate original and transmitted images with the same page region, dimensions, and OCR configuration.
+
+Compare:
+
+\\[ \Delta\_{\text{channel}} = \mathrm{CER}\_{\text{transmitted,aligned}} - \mathrm{CER}\_{\text{original,aligned}} \\]
+
+This better isolates the effect of transmission, although interpolation introduced by alignment remains a limitation.
+
+Analysis B: End-to-end restoration
+
+Compare raw transmitted OCR against each restored output and the original-photo reference.
+
+This measures the practical effect of the entire pipeline, including geometry and illumination correction.
+
+The report must not confuse the channel-specific result with total end-to-end restoration improvement.
+
+### 12.7 Recovery fraction
+
+For a given document and configuration:
+
+\\[ \mathrm{Recovery} = \frac{ \mathrm{CER}\_{\text{baseline}} - \mathrm{CER}\_{\text{result}} }{ \mathrm{CER}\_{\text{baseline}} - \mathrm{CER}\_{\text{original}} } \\]
+
+Example:
+
+| Reference            | CER  |
+| -------------------- | ---- |
+| Original             | 0.05 |
+| Transmitted baseline | 0.25 |
+| Restored             | 0.10 |
+
+Then:
+
+\\[ \mathrm{Recovery} = \frac{0.25-0.10}{0.25-0.05} =0.75 \\]
+
+The pipeline recovered 75% of the measured original-to-transmitted CER gap.
+
+However, recovery fraction requires careful handling:
+
+| Condition                              | Interpretation                                                             |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| Baseline CER greater than original CER | Positive recovery gap; metric is meaningful                                |
+| Result CER lower than original CER     | Recovery can exceed 100%                                                   |
+| Result CER greater than baseline CER   | Negative recovery                                                          |
+| Baseline equals original               | Undefined recovery fraction                                                |
+| Baseline better than original          | Nonpositive reference gap; standard recovery interpretation does not apply |
+
+Never clamp recovery to 0–100% just to make graphs look attractive.
+
+Store undefined results as missing with a reason. Report the number of documents excluded from recovery-fraction aggregation.
+
+Also report absolute CER change and relative CER reduction for all documents, since these remain informative when the recovery denominator is problematic.
+
+### 12.8 Aggregation and statistics
+
+Calculate both document-level and corpus-level metrics.
+
+Macro CER: mean of the per-document CER values.
+
+Micro CER: total character edit distance divided by total ground-truth character count.
+
+Report median CER and interquartile range to expose outliers.
+
+For each configuration, calculate:
+
+- Mean and median CER.
+- Micro CER.
+- WER.
+- Absolute improvement over baseline.
+- Recovery fraction where defined.
+- Fraction of documents improved, unchanged, or worsened.
+- Performance by document category.
+- Runtime statistics.
+- Failed and fallback counts.
+
+Use paired, document-level bootstrap confidence intervals for differences between configurations. Resampling must occur by document or source group, not by character or tile.
+
+With only 100 documents, avoid claiming that small numerical differences prove one method universally superior.
+
+## 13. Stage-wise comparison
+
+The four experimental configurations provide a controlled two-factor comparison.
+
+### 13.1 Stage 3 contribution
+
+Compare C0 against C3.
+
+Both use classical Stage 4, so the difference is the effect of replacing classical compression repair with learned compression repair.
+
+Similarly, compare C4 against C34 to measure the Stage 3 effect when learned binarization is used.
+
+### 13.2 Stage 4 contribution
+
+Compare C0 against C4.
+
+Both use classical Stage 3, so this comparison isolates the Stage 4 substitution.
+
+Similarly, compare C3 against C34 to measure Stage 4's effect when FBCNN is used.
+
+### 13.3 Interaction between learned stages
+
+The combined learned configuration may perform better or worse than expected from the individual substitutions.
+
+Define, for a loss such as CER:
+
+\\[ I = \mathrm{CER}\_{C34} - \mathrm{CER}\_{C3} - \mathrm{CER}\_{C4} + \mathrm{CER}\_{C0} \\]
+
+Compute this per document or consistently using aggregate losses.
+
+The interaction tells whether the effect of one learned stage depends on which method is used at the other stage. It is not inherently proof of neural-network synergy.
+
+### 13.4 Required comparison table
+
+The agent should generate a table of this structure using actual experiment outputs.
+
+| Configuration | CER ↓    | WER ↓    | Recovery ↑ | Runtime ↓ |
+| ------------- | -------- | -------- | ---------- | --------- |
+| Raw baseline  | Measured | Measured | —          | —         |
+| C0            | Measured | Measured | Measured   | Measured  |
+| C3            | Measured | Measured | Measured   | Measured  |
+| C4            | Measured | Measured | Measured   | Measured  |
+| C34           | Measured | Measured | Measured   | Measured  |
+
+No placeholder such as "Measured" may remain in a final result table; it must be replaced by a genuine value or an explicit unavailable status.
+
+## 14. Classical-stage ablation experiments
+
+In addition to the four configurations, your proposal requires removing one classical stage at a time.
+
+Use C0 as the full reference pipeline.
+
+| Ablation | Geometry | Illumination | Artifact repair | Binarization |
+| -------- | -------- | ------------ | --------------- | ------------ |
+| A1       | Removed  | On           | On              | On           |
+| A2       | On       | Removed      | On              | On           |
+| A3       | On       | On           | Removed         | On           |
+| A4       | On       | On           | On              | Removed      |
+
+Important implementation details:
+
+- A removed stage must pass its input directly forward without hidden preprocessing.
+- Every stage must still receive valid coordinate metadata.
+- If geometry is removed, the original source-to-canonical transform is not applied. Stage 3 must use a block mask appropriate to the actual coordinates, rather than reusing one computed for a different image.
+- If Stage 4 is removed, feed the Stage 3 RGB output directly into the same OCR wrapper.
+- The exact same document IDs and OCR settings should be used wherever results are valid.
+
+The ablation results answer a different question from the learned comparison: which classical processing stages contribute to the system's effectiveness?
+
+## 15. Pixel fidelity evaluation
+
+PSNR and SSIM are secondary metrics, as specified in the proposal.
+
+Only compute them between images in the same coordinate system.
+
+Do not compare an unrectified original photograph directly with a perspective-corrected output.
+
+A valid comparison requires:
+
+1. A verified geometric relationship.
+2. Common dimensions.
+3. A shared valid-pixel mask.
+4. Consistent color or luminance representation.
+5. Recorded interpolation and resizing decisions.
+
+Even then, PSNR and SSIM are imperfect restoration metrics because the original camera image already contains noise and JPEG artifacts.
+
+If alignment quality is inadequate, mark pixel-fidelity metrics unavailable instead of producing misleading numbers.
+
+### Natural-photograph control
+
+There is one unresolved scientific requirement in the proposal: natural photographs without readable text cannot be meaningfully compared against documents using CER.
+
+A defensible implementation is to collect a small natural-photo control set transmitted through the same platform, and evaluate its channel-induced pixel-fidelity changes separately.
+
+If the objective is to compare OCR loss for documents versus photographs, add a small, explicitly defined text-bearing natural-scene control set, such as photographs containing readable printed signs. Report it as exploratory because text size, background, and layout remain confounding variables.
+
+The agent must not conclude that the platform harms document machine-readability more than natural-photo machine-readability using incompatible metrics.
+
+# PART D — QUALITY ASSURANCE AND APPLICATION
+
+## 16. Testing strategy
+
+Testing should be divided into three levels.
+
+### 16.1 Unit tests
+
+| Module                    | Required test                                                              |
+| ------------------------- | -------------------------------------------------------------------------- |
+| Image I/O                 | Correct decoding, RGB ordering, dimensions, and invalid-file handling      |
+| JPEG parser               | Quantization tables, component mapping, missing metadata, non-JPEG input   |
+| Pair registration         | Known resizing, translation, homography, insufficient matches              |
+| Homography                | Identity, translation, rotation, projective distortion, degenerate corners |
+| Bilinear warping          | Pixel interpolation, borders, masks, output size                           |
+| Illumination              | Uniform field, synthetic shadows, dark and light backgrounds               |
+| Classical artifact repair | Block-mask alignment, strength bounds, unchanged-image fallback            |
+| Otsu                      | Uniform image, bimodal image, OpenCV comparison                            |
+| Sauvola                   | Variance handling, padding, scikit-image comparison                        |
+| Connected components      | Punctuation preservation, isolated noise removal                           |
+| FBCNN wrapper             | Checkpoint loading, color conversion, shape preservation                   |
+| DE-GAN wrapper            | Valid binary output, size preservation, tiling                             |
+| CER/WER                   | Insertions, deletions, substitutions, empty prediction                     |
+| Recovery fraction         | Positive, negative, greater than one, undefined denominator                |
+| Configuration runner      | Correct combinations and identical shared stages                           |
+
+### 16.2 Integration tests
+
+Create a small synthetic fixture dataset containing:
+
+- One upright printed document.
+- One perspective-distorted page.
+- One shadowed document.
+- One JPEG-compressed document.
+- One table.
+- One empty or unreadable example.
+
+Run the complete system on these before using the final evaluation set.
+
+Verify that each execution creates:
+
+```
+run/
+├── metadata.json
+├── config_snapshot.yaml
+├── input.png
+├── stage1_geometry.png
+├── stage2_illumination.png
+├── stage3_artifact.png
+├── stage4_binary.png
+├── ocr_baseline.txt
+├── ocr_restored.txt
+└── metrics.json
+```
+
+The full configuration runner must also verify that the Stage 1 geometric transform is propagated into the Stage 3 context. A correct Stage 3 block mask cannot be calculated from the input image alone after geometric warping.
+
+### 16.3 End-to-end acceptance tests
+
+Before final testing, require:
+
+- All four configurations run successfully on the integration fixtures.
+- The main dataset manifest passes validation.
+- All custom image-processing methods pass reference-library checks within documented tolerances.
+- Both pretrained models pass checkpoint and wrapper smoke tests.
+- The same Stage 1 and Stage 2 outputs are used across the main variants.
+- Outputs are reproducible with the same model, dependencies, input, and configuration.
+- The evaluation engine produces sensible metrics on manually constructed known examples.
+- Failures appear explicitly in run records.
+- No test-set ground truth is used to select restoration parameters.
+
+If any condition fails, the agent must correct the responsible module before moving forward.
+
+## 17. Demo application
+
+Use Streamlit for the first implementation.
+
+The demo should be a thin interface over the exact same pipeline and OCR functions used in the experiments.
+
+## Document Restoration Lab
+
+Illustrative demo interface specification
+
+Prototype
+
+Upload document photograph
+
+JPEG or PNG · metadata retained where available
+
+Restoration configuration
+
+C0 — All classical
+
+C3 — Learned artifact repair
+
+C4 — Learned binarization
+
+C34 — Both learned
+
+Selected: C0. The actual application will execute the Python pipeline after upload.
+
+Expected output sections
+
+Original input
+
+Geometry corrected
+
+Illumination corrected
+
+Artifact repaired
+
+Final binarization
+
+OCR comparison
+
+Interface layout only. This mockup does not run the restoration algorithms.
+
+### Actual application requirements
+
+The implemented demo must support:
+
+1. Uploading a JPEG or PNG document image.
+2. Validating format, dimensions, file size, and decoded content.
+3. Selecting C0, C3, C4, or C34.
+4. Running the chosen configuration.
+5. Displaying every stage's output.
+6. Showing input OCR and restored OCR side by side.
+7. Showing actual stage runtimes.
+8. Displaying warnings and fallback statuses.
+9. Providing restored images and OCR text for download.
+10. Optionally accepting verified ground-truth text to calculate CER and WER.
+
+If ground truth is not supplied, the UI must not present OCR confidence or a visual comparison as verified recognition accuracy.
+
+If the user uploads a PNG without JPEG metadata, classical Stage 3 must use its declared metadata-free behavior and show an appropriate note.
+
+The demo should also support a preloaded example gallery, provided those images are licensed for redistribution.
+
+## 18. Reproducibility and audit trail
+
+Every experiment should create a machine-readable record.
+
+Example:
+
+```
+
+{
+  "document_id": "DOC_0001",
+  "configuration": "C3",
+  "input_sha256": "COMPUTED",
+  "config_sha256": "COMPUTED",
+  "git_commit": "COMPUTED",
+  "model_checkpoints": {
+    "stage3": "VERIFIED_CHECKPOINT_ID",
+    "stage4": null
+  },
+  "stages": {
+    "geometry": "success",
+    "illumination": "success",
+    "artifact_repair": "success",
+    "binarization": "success"
+  },
+  "cer": null,
+  "wer": null,
+  "recovery_fraction": null,
+  "runtime_ms": null,
+  "warnings": []
+}
+
+```
+
+The values shown as `COMPUTED` or `null` must be replaced with actual recorded values when available.
+
+Also record Python version, dependency versions, Tesseract version, operating system, available device, and GPU model when relevant.
+
+Measure learned inference runtime after an appropriate warmup. Synchronize CUDA execution before and after timing GPU operations.
+
+Report cold-start model loading separately from steady-state inference. This matters for an on-device deployment comparison.
+
+# PART E — EXACT SEQUENTIAL EXECUTION PLAN FOR THE AI AGENT
+
+This is the implementation order I recommend. It deliberately avoids writing the entire project in one pass and discovering integration problems at the end.
+
+Each phase has a mandatory completion gate. The next phase must not start unless the previous gate passes.
+
+Phase 0 — Requirements and feasibility lock
+
+Read the proposal, create `project_decisions.yaml`, choose the actual transmission channel, verify licenses and source repositories, and list every unresolved external dependency.
+
+Gate: The dataset acquisition procedure is fully specified, the agent knows which dependencies it can actually access, and the proposed model choices are recorded.
+
+Phase 1 — Repository and environment
+
+Create the entire folder structure, establish Python packaging, install dependencies, set up logging, define image contracts, and create the configuration loader.
+
+Run `pytest` and an environment smoke test.
+
+Gate: A clean environment can import the project and execute the test framework.
+
+Phase 2 — Evaluation engine first
+
+Implement text normalization, edit distance, CER, WER, recovery fraction, Tesseract wrapper, output schemas, and metric tests.
+
+Use known text examples to validate the computations.
+
+Gate: Every metric has passing tests, including undefined recovery cases.
+
+Phase 3 — Data acquisition and validation
+
+Implement manifest validation, JPEG metadata extraction, pair registration, transcription checks, and split generation.
+
+First test with five genuine platform-transmitted pairs, then expand the dataset.
+
+Gate: All accepted dataset records have valid files, metadata status, and verified transcriptions.
+
+Phase 4 — Classical geometry
+
+Implement page detection, quadrilateral validation, custom normalized DLT, inverse bilinear warping, and Hough fallback.
+
+Preserve transformation metadata for subsequent stages.
+
+Gate: Homography tests pass and real-document geometry results are inspectable.
+
+Phase 5 — Classical illumination
+
+Implement polarity-aware background estimation, illumination-field division, safe clipping, and optional CLAHE.
+
+Gate: Known synthetic shadows are reduced without invalid values or uncontrolled text destruction.
+
+Phase 6 — Classical JPEG repair
+
+Implement severity extraction, source JPEG block mask, transformation into canonical coordinates, edge-preserving filtering, adaptive blending, and metadata-free fallback.
+
+Compare against a fixed-strength bilateral filter.
+
+Gate: Masks line up with their expected block boundaries after warping, and outputs satisfy the shared image contract.
+
+Phase 7 — Classical binarization
+
+Implement Otsu, Sauvola using integral images, and conservative connected-component cleanup. Verify against reference-library results.
+
+Gate: C0 executes on integration fixtures and produces validated binary images and OCR measurements.
+
+Phase 8 — Pretrained model integration
+
+Verify FBCNN and DE-GAN separately using their published inference procedures, then create adapters matching the shared image contract.
+
+Implement padding and tiling only where required.
+
+Gate: Learned outputs match the verified reference inference behavior, and the correct checkpoint is recorded.
+
+Phase 9 — Four-configuration integration
+
+Build the central runner, stage-result caching, variant switching, failure tracking, and experiment outputs.
+
+Verify C0, C3, C4, and C34 on identical development inputs.
+
+Gate: Every configuration uses the intended stage combination, and shared-stage outputs are bit-identical where cached.
+
+Phase 10 — Development-only tuning
+
+Run all configurations on the 20 development documents.
+
+Select classical parameters, inference settings, OCR mode, and cleanup rules based on development results and failure analysis.
+
+Freeze the complete configuration and record hashes.
+
+Gate: The final settings are locked; no final-test results have influenced them.
+
+Phase 11 — Final comparative evaluation
+
+Run the frozen configurations on the held-out evaluation set.
+
+Calculate OCR accuracy, runtime, per-category performance, recovery fractions, paired confidence intervals, and failure counts.
+
+Gate: Every result is traceable to an input document, configuration, and saved execution record.
+
+Phase 12 — Ablation and error analysis
+
+Run A1–A4, examine failure examples, analyze method interactions, and generate final graphs.
+
+Gate: Claims in the analysis correspond to measured evidence and distinguish observed failures from theoretical risks.
+
+Phase 13 — Demo application
+
+Implement Streamlit using the existing runner. Provide stage images, variant selection, OCR comparison, runtime, and error messages.
+
+Gate: The demo works with held-out example documents and produces the same outputs as the CLI pipeline under the same configuration.
+
+Phase 14 — Report and final packaging
+
+Generate comparison tables, figures, failure examples, methodology documentation, instructions, and the project report.
+
+Run a clean-environment reproduction test.
+
+Gate: An independent user can set up the code, supply the permitted data and checkpoints, reproduce the evaluations, and launch the demo.
+
+## 19. Command execution contract
+
+The numbered scripts should expose a uniform CLI.
+
+The following commands define the intended finished interface. They are not executable until the corresponding files are implemented.
+
+```
+
+# Install the project and dependencies
+python -m pip install -e .
+python -m pip install -r requirements.txt
+
+# Verify Python, libraries, Tesseract and device
+python scripts/00_environment_check.py
+
+# Validate images, manifests and transcripts
+python scripts/01_validate_dataset.py
+
+# Extract real transmission metadata
+python scripts/02_extract_metadata.py
+
+# Register original/transmitted pairs
+python scripts/03_register_pairs.py
+
+# Prepare shared canonical coordinates
+python scripts/04_prepare_canonical.py
+
+# Build the document-level split
+python scripts/05_build_splits.py
+
+# Compute untransmitted and transmitted baselines
+python scripts/06_ocr_baselines.py
+
+# Verify custom classical implementations
+python scripts/07_verify_classical.py
+
+# Verify downloaded pretrained models
+python scripts/08_verify_pretrained.py
+
+# Run development-set experiments
+python scripts/09_run_development.py
+
+# Freeze final experimental settings
+python scripts/10_freeze_configuration.py
+
+# Run the held-out comparison
+python scripts/11_run_final_experiments.py
+
+# Run classical-stage ablations
+python scripts/12_run_ablations.py
+
+# Create final tables and plots
+python scripts/13_generate_report.py
+
+# Run all tests
+python -m pytest tests/ -v
+
+# Launch demo
+streamlit run app/streamlit_app.py
+
+```
+
+The individual scripts must fail with an informative error if their required inputs or previous-phase artifacts are missing. Do not create empty or fabricated outputs to make the command appear successful.
+
+# PART F — FINAL VALIDATION AND PROJECT RISKS
+
+## 20. Common implementation mistakes the agent must prevent
+
+| Mistake                                                                                      | Consequence                              | Prevention                                           |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
+| Using full-resolution original patches with resized transmitted patches without registration | Incorrect supervision and PSNR/SSIM      | Validate coordinates and overlap                     |
+| Running 8×8 artifact repair on the warped image's new grid                                   | Block-boundary mismatch                  | Transform the actual source boundary mask            |
+| Estimating a dark-on-light background using an inappropriate morphological operator          | Text contamination in illumination field | Polarity-aware background estimation                 |
+| Implementing Sauvola with overflowing integer sums                                           | Incorrect thresholds                     | Sufficiently precise accumulators and variance tests |
+| Aggressively removing small components                                                       | Lost punctuation and thin strokes        | Context-aware cleanup                                |
+| Treating PNG images as if they have JPEG quantization metadata                               | Invalid Stage 3 assumptions              | Explicit metadata-free branch                        |
+| Applying an unverified learned checkpoint                                                    | Incorrect model behavior                 | Original inference smoke test                        |
+| Resizing an entire page to a small square for DE-GAN                                         | Loss of small-print information          | Aspect-preserving padding and tiled inference        |
+| Changing OCR settings between configurations                                                 | Biased method comparison                 | Fixed OCR configuration                              |
+| Tuning on the final test set                                                                 | Inflated reported results                | Frozen parameters and split enforcement              |
+| Reporting confidence as ground-truth OCR accuracy                                            | Unsupported accuracy claim               | CER only with verified transcripts                   |
+| Calculating recovery fraction with zero denominator                                          | Invalid results                          | Explicit undefined-value handling                    |
+| Hiding neural failures behind classical fallbacks                                            | Misleading comparison                    | Separate failure accounting                          |
+| Reporting a predicted improvement before experiments                                         | Fabricated outcome                       | Results generated only from logged evaluations       |
+
+## 21. Optional U-Net fine-tuning
+
+Your proposal mentions an optional in-house U-Net trained on 128×128 patches. This should not be part of the critical path.
+
+The two pretrained methods are sufficient to deliver the main four-configuration comparison.
+
+If optional fine-tuning is later approved, first address the data problem:
+
+- Align original and degraded images to identical coordinates.
+- Define the intended target carefully: an aligned camera original is not a pristine document image.
+- Verify that patches represent the same physical page region.
+- Split by document before patch extraction.
+- Keep train, validation, and test documents disjoint.
+- Do not assume tens of thousands of patches are independent samples.
+- Define loss functions, augmentations, optimizer, stopping rule, and checkpoint selection before training.
+- Compare the fine-tuned model as a separate experimental variant, not a silent replacement for C3 or C34.
+
+The claim that supervised training examples come "free" from matched photographs is too strong without these alignment and target-definition steps.
+
+## 22. Report structure
+
+The agent must generate the final report from real experimental records.
+
+| Section                  | Required content                                                  |
+| ------------------------ | ----------------------------------------------------------------- |
+| Introduction             | Problem, transmission channel, motivation                         |
+| Related work             | Document binarization, JPEG restoration, channel characterization |
+| Dataset                  | Counts, acquisition process, transmission metadata, transcripts   |
+| Classical methods        | Geometry, illumination, artifact repair, Sauvola                  |
+| Learned methods          | FBCNN, DE-GAN, checkpoints and inference settings                 |
+| Experimental methodology | Splits, configurations, OCR, metrics, ablations                   |
+| Results                  | Baselines, CER/WER, recovery, runtime, category breakdown         |
+| Ablation study           | Contributions of classical stages                                 |
+| Failure analysis         | Real examples of unsuccessful processing                          |
+| Discussion               | Accuracy, speed, robustness, interpretability and limitations     |
+| Conclusion               | Findings supported by actual measurements                         |
+| Reproducibility          | Source code, dependencies, data access and command instructions   |
+
+### Minimum figures and tables
+
+The report should include a channel-characterization summary, an end-to-end architecture diagram, a before/after visual gallery, four-configuration CER and WER comparison, per-category comparison, runtime comparison, classical ablation results, and several traced failure cases.
+
+For a worked failure case, show the actual original input, transmitted input, every relevant intermediate output, OCR predictions, ground truth, and exact character errors. Do not choose only visually attractive examples.
+
+The proposal requires a recommendation contrasting on-device real-time and offline batch processing. Base that recommendation on measured processing time, model size, memory usage, and quality; do not make a hard hardware-feasibility claim from desktop GPU timings alone.
+
+## 23. Final deliverable checklist
+
+Implementation acceptance tracker
+
+Tick items only after the corresponding work is verified.
+
+0/10
+
+Verified paired document dataset and transmission metadata
+
+Ground-truth transcript validation and document-level splits
+
+Classical Stage 1–4 implementation with verified custom algorithms
+
+Pretrained FBCNN and DE-GAN adapters with checkpoint provenance
+
+C0, C3, C4 and C34 configuration runner
+
+CER, WER, recovery fraction and pixel-metric evaluation
+
+Classical-stage ablation experiments
+
+Failure-case analysis and runtime comparison
+
+Functional Streamlit demonstration
+
+Reproducible code repository, documentation and final report
+
+&#x20;Copy checklist
+
+# PART G — MASTER INSTRUCTION FOR YOUR AI CODING AGENT
+
+You can give this instruction to the agent together with the proposal and the full specification above.
+
+# DIP Project — Master Implementation Instructions
+
+You are the principal software engineering and computer vision implementation agent for the project:
+
+**Classical vs. Learned: A Stage-wise Comparison of Document Image Restoration for Compression-Degraded Photographs**
+
+You have been provided with:
+
+1. The original DIP project proposal.
+2. The full implementation blueprint.
+3. The required project architecture, algorithm specifications, dataset requirements, evaluation methodology, testing requirements, and execution order.
+
+## Primary objective
+
+Implement a complete, reproducible research software project that follows the original proposal and the implementation blueprint.
+
+The main pipeline must contain:
+
+1. Classical geometry correction.
+2. Classical illumination correction.
+3. Classical or pretrained learned JPEG-artifact repair.
+4. Classical or pretrained learned document binarization.
+
+Implement the four main experimental configurations C0, C3, C4 and C34, with Tesseract-based OCR evaluation and a Streamlit demonstration.
+
+## Mandatory engineering rules
+
+- Read the proposal and implementation blueprint before modifying the repository.
+- Preserve the proposal's scientific scope. Never silently replace the original experiment with a different task.
+- Follow the defined directory structure and shared interfaces.
+- Implement one module at a time, in the specified execution order.
+- Do not invent dataset files, pretrained weights, references, metrics, or experimental results.
+- Never assume that a model checkpoint exists or works. Verify it.
+- Never use final-test results for hyperparameter tuning.
+- Never silently fall back from a learned method to a classical method under the same configuration name.
+- Never process mismatched image coordinate systems as though they were aligned.
+- Preserve JPEG metadata and correctly propagate geometric transformations.
+- Use immutable raw inputs and configuration-driven algorithms.
+- Implement custom homography estimation and warping, custom Otsu and Sauvola, and the specified quantization-aware repair logic.
+- Verify custom implementations against trusted library equivalents wherever required.
+- Treat the evaluation engine as a foundational component, not an afterthought.
+- Do not use visual quality, OCR confidence, or model predictions as substitutes for verified OCR ground-truth accuracy.
+- Do not introduce optional U-Net training into the core project unless explicitly approved.
+
+## Execution policy
+
+For every phase:
+
+1. Inspect existing repository files.
+2. Identify dependencies and inputs.
+3. Implement the required functions.
+4. Add unit tests.
+5. Run the tests.
+6. Run a small integration test where applicable.
+7. Inspect generated outputs and logs.
+8. Fix failures before proceeding.
+9. Record the completed files, test results, and unresolved issues.
+
+Do not claim that work is completed unless the code and required tests have actually executed.
+
+## Missing-input policy
+
+If a necessary input is absent, distinguish between:
+
+- Decisions requiring human approval.
+- Files requiring real-world data collection.
+- Pretrained checkpoints requiring acquisition.
+- Engineering decisions that can be safely made and documented.
+
+Stop only the affected dependency path. Continue independent implementation work wherever possible.
+
+Never fabricate missing real-world artifacts.
+
+## Required final outputs
+
+Deliver a fully organized Python repository containing the dataset ingestion pipeline, image-processing modules, learned-model adapters, evaluation engine, experiment runner, ablation runner, tests, demonstration application, documentation, and reproducibility instructions.
+
+Generate numerical findings only by running real evaluations.
+
+At project completion, run a final repository-wide audit for implementation correctness, consistency with the proposal, missing requirements, scientific validity, data leakage, and reproducibility.
+
+Report any unresolved limitations explicitly.
+
+**Begin with Phase 0. Do not skip validation gates or implement all phases blindly in one untested operation.**
+
+## Final assessment
+
+The proposed project is feasible as a Digital Image Processing study, and the four-stage architecture can be implemented consistently with the corrections above.
+
+The largest remaining practical dependency is not coding or Kaggle GPU access. It is the actual paired dataset. The proposal commits to real platform-transmitted document photographs and manually verified ground truth, so a ready-made public document-binarization dataset alone cannot substitute for that experiment.
+
+Also, successful code execution does not guarantee that C3, C4, or C34 will improve CER. That must be determined experimentally.
+
+The one decision that must be settled before genuine paired-data collection is which messaging platform and transmission mode you will study. Once that is fixed, the rest of this blueprint provides a defined implementation path with validation requirements rather than leaving the coding agent to invent the project's logic.

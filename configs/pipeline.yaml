@@ -1,0 +1,19 @@
+schema_version: 1
+image_contract:
+  color_order: RGB
+  dtype: uint8
+  intensity_min: 0
+  intensity_max: 255
+  binary_foreground: 0
+  binary_background: 255
+stage_order:
+  - geometry
+  - illumination
+  - artifact_repair
+  - binarization
+parameters:
+  geometry: null
+  illumination: null
+  artifact_repair: null
+  binarization: null
+

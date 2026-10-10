@@ -1,0 +1,3 @@
+# Install only after choosing CPU or CUDA for the target machine. Installing
+# generic PyPI torch on Linux may pull a multi-gigabyte CUDA runtime.
+-e .[learned]

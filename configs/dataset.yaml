@@ -1,0 +1,32 @@
+schema_version: 1
+primary_platform: null
+target_document_count: null
+allowed_document_count:
+  minimum: 80
+  maximum: 100
+categories:
+  clean_laser_print:
+    recommended: 25
+    minimum: 20
+  small_print:
+    recommended: 20
+    minimum: 16
+  low_contrast_photocopy:
+    recommended: 15
+    minimum: 12
+  ruled_tabular_form:
+    recommended: 15
+    minimum: 12
+  handwriting:
+    recommended: 15
+    minimum: 12
+  colored_stamp_or_signature:
+    recommended: 10
+    minimum: 8
+paths:
+  original: data/raw/original
+  transmitted: data/raw/transmitted
+  document_mode: data/raw/document_mode
+  transcripts: data/ground_truth/transcripts
+  manifest: data/manifests/documents.csv
+

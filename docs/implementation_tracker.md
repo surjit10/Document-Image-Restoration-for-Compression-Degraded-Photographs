@@ -1,0 +1,338 @@
+# Implementation Tracker
+
+Project: Classical vs. Learned: A Stage-wise Comparison of Document Image Restoration for Compression-Degraded Photographs
+
+Last updated: 11 October 2026
+
+## Status meanings
+
+| Status | Meaning |
+| --- | --- |
+| `COMPLETE` | Implemented, tested, and its completion evidence is recorded |
+| `IN PROGRESS` | Some required work is complete, but the phase gate has not passed |
+| `NOT STARTED` | No implementation work has been completed for the phase |
+| `WAITING FOR INPUT` | Progress requires real data, a human decision, or an external file |
+
+Statuses must be changed only after the listed gate has actually passed. Missing data, model checkpoints, decisions, or results must never be invented to make a phase appear complete.
+
+## Overall progress
+
+| Phase | Description | Status | Current evidence or blocker |
+| ---: | --- | --- | --- |
+| 0 | Requirements and feasibility lock | `WAITING FOR INPUT` | Proposal and blueprint reviewed; platform, devices, dataset size, OCR settings, hardware, and checkpoints remain unresolved |
+| 1 | Repository and foundation | `COMPLETE` | Folder structure, packaging, `.venv`, configuration loader, image contracts, image I/O, utilities, environment check, and tests exist |
+| 2 | Evaluation engine | `IN PROGRESS` | Metrics, result schema, and explicitly configured OCR wrapper are tested; real Tesseract installation and smoke test remain |
+| 3 | Dataset acquisition and validation | `IN PROGRESS` | Guide, manifest/transcript validation, hashing, and observed JPEG metadata extraction exist; registration and real pilot data remain |
+| 4 | Classical geometry correction | `IN PROGRESS` | Custom normalized DLT and inverse bilinear warp pass synthetic tests; page detection, fallback, and OpenCV comparison remain |
+| 5 | Classical illumination correction | `NOT STARTED` | Requires Phase 4 contracts and OpenCV |
+| 6 | Classical JPEG artifact repair | `NOT STARTED` | Requires pilot JPEG metadata and geometry-transform propagation |
+| 7 | Classical binarization | `NOT STARTED` | Otsu, Sauvola, cleanup, and reference verification remain |
+| 8 | Pretrained model integration | `WAITING FOR INPUT` | CPU/CUDA target and verified FBCNN/DE-GAN checkpoints are unavailable |
+| 9 | Four-configuration integration | `NOT STARTED` | Depends on Phases 4-8 |
+| 10 | Development-only tuning | `WAITING FOR INPUT` | Requires completed development dataset and integrated pipeline |
+| 11 | Final comparative evaluation | `WAITING FOR INPUT` | Requires frozen configuration and held-out final dataset |
+| 12 | Ablation and error analysis | `NOT STARTED` | Requires final experiment runner and real outputs |
+| 13 | Streamlit demonstration | `NOT STARTED` | Streamlit is available, but the pipeline runner is not implemented |
+| 14 | Report and final packaging | `NOT STARTED` | Requires measured experimental results |
+
+## Completed work
+
+### Repository and environment
+
+- [x] Created `configs/`, `data/`, `models/`, `src/`, `scripts/`, `tests/`, `outputs/`, `app/`, and `docs/` directories.
+- [x] Created `.venv`.
+- [x] Added `pyproject.toml` and phase-specific requirement files.
+- [x] Added `.gitignore` rules for raw data, model checkpoints, outputs, caches, and the virtual environment.
+- [x] Added a foundation environment diagnostic command.
+- [x] Added explicit unresolved decisions in `project_decisions.yaml`.
+
+### Core implementation
+
+- [x] Strict YAML configuration loader.
+- [x] Explicit failure for missing or unresolved configuration values.
+- [x] RGB/grayscale `uint8` image validation.
+- [x] Shared pipeline context and stage-result contracts.
+- [x] RGB image decoding with Pillow.
+- [x] Lossless PNG intermediate-image saving.
+- [x] Streaming SHA-256 file hashing utility.
+- [x] Monotonic runtime measurement utility.
+
+### Evaluation implementation
+
+- [x] Explicit Unicode and whitespace normalization policy.
+- [x] Dependency-free Levenshtein distance.
+- [x] Character Error Rate.
+- [x] Word Error Rate.
+- [x] Explicit undefined result for an empty reference.
+- [x] Recovery fraction.
+- [x] Explicit undefined result when the ceiling-to-baseline gap is zero.
+- [x] Preservation of negative and greater-than-one recovery values.
+
+### Dataset preparation
+
+- [x] Created empty raw, transcript, manifest, processed, development, and fixture directories.
+- [x] Created the short dataset collection guide.
+- [x] Mark document/file-mode and natural-photo controls as required in the short guide.
+- [ ] Select the primary messaging platform.
+- [ ] Collect the five-pair platform pilot.
+- [ ] Create verified pilot transcripts.
+
+## Test status
+
+Last verified command:
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Last verified result:
+
+```text
+42 passed in 0.52s
+```
+
+Last measured source coverage: **85%**.
+
+Foundation environment check: **passed**.
+
+Full environment audit still reports these future-phase dependencies as unavailable:
+
+- OpenCV (`cv2`)
+- pytesseract
+- Tesseract executable
+- PyTorch
+- torchvision
+
+Streamlit and scikit-image are available.
+
+## Unresolved decisions
+
+No value in this table may be silently guessed.
+
+| Decision | Current value | Needed before |
+| --- | --- | --- |
+| Primary messaging platform | `null` | Five-pair platform pilot |
+| Platform version | `null` | Pilot record completion |
+| Capture device | `null` | Five-pair platform pilot |
+| Receiving device | `null` | Five-pair platform pilot |
+| Final dataset size, 80-100 | `null` | Full collection planning |
+| Development-set size | `null` | Split generation |
+| Split random seed | `null` | Split generation |
+| Tesseract language | `null` | OCR evaluation |
+| Tesseract page-segmentation mode | `null` | Frozen OCR configuration |
+| Learned inference target, CPU or CUDA | `null` | PyTorch installation |
+| FBCNN checkpoint path and hash | `null` | Learned Stage 3 verification |
+| DE-GAN checkpoint path and hash | `null` | Learned Stage 4 verification |
+
+## Phase gates and detailed checklist
+
+### Phase 0 — Requirements and feasibility lock
+
+Status: `WAITING FOR INPUT`
+
+- [x] Read the proposal.
+- [x] Read the implementation blueprint.
+- [x] Record unresolved decisions instead of inventing values.
+- [ ] Choose the primary messaging platform.
+- [ ] Record capture and receiving devices.
+- [ ] Choose an 80-100 document target.
+- [ ] Choose the CPU/CUDA deployment target.
+- [ ] Verify model source, license, checkpoint availability, and hashes.
+
+Gate: All external dependencies and human decisions needed for collection and model verification are recorded.
+
+### Phase 1 — Repository and foundation
+
+Status: `COMPLETE`
+
+- [x] Create repository structure.
+- [x] Create virtual environment.
+- [x] Add packaging and dependency groups.
+- [x] Implement configuration loading.
+- [x] Implement shared image and stage contracts.
+- [x] Implement image I/O.
+- [x] Add foundation tests.
+- [x] Run environment check and test suite.
+
+Gate evidence: foundation environment check passes and all 22 current tests pass.
+
+### Phase 2 — Evaluation engine
+
+Status: `IN PROGRESS`
+
+- [x] Text normalization.
+- [x] Edit distance.
+- [x] CER.
+- [x] WER.
+- [x] Recovery fraction.
+- [x] Metric edge-case tests.
+- [x] Evaluation result schema.
+- [x] Tesseract OCR wrapper with explicit configuration.
+- [ ] OCR dependency and executable verification.
+- [x] OCR wrapper tests with a controlled command runner.
+- [ ] One real OCR smoke test.
+
+Gate: Every metric and OCR operation passes tests, including undefined edge cases and one real Tesseract invocation.
+
+### Phase 3 — Dataset acquisition and validation
+
+Status: `IN PROGRESS`
+
+- [x] Dataset collection guide.
+- [x] Empty protected data directories.
+- [x] Header-only manifest template.
+- [x] Manifest parser and schema validation.
+- [x] Transcript validation.
+- [x] SHA-256 extraction in metadata records.
+- [x] JPEG metadata extraction.
+- [ ] Pair validation.
+- [ ] Registration and overlap-mask generation.
+- [ ] Document-level split generation.
+- [ ] Five genuine pilot pairs.
+- [ ] Verified pilot transcripts.
+
+Gate: Every accepted record has a real original, transmitted image, transcript, category, pair ID, and explicit metadata status.
+
+### Phase 4 — Classical geometry
+
+Status: `IN PROGRESS`
+
+- [ ] Page-edge detection.
+- [ ] Quadrilateral selection and validation.
+- [x] Normalized DLT homography from scratch.
+- [x] Inverse bilinear warping from scratch.
+- [ ] Hough-based skew fallback.
+- [x] Synthetic identity, translation, interpolation, projective, and degeneracy tests.
+- [ ] OpenCV comparison tests.
+
+Gate: Synthetic transforms pass and real pilot geometry outputs can be inspected.
+
+### Phase 5 — Classical illumination
+
+Status: `NOT STARTED`
+
+- [ ] Polarity detection.
+- [ ] Background-field estimation.
+- [ ] Safe illumination normalization.
+- [ ] Optional configuration-controlled CLAHE.
+- [ ] Synthetic shadow tests.
+
+Gate: Known gradients are reduced without invalid values or uncontrolled text damage.
+
+### Phase 6 — Classical JPEG repair
+
+Status: `NOT STARTED`
+
+- [ ] Compression-severity extraction.
+- [ ] Original JPEG block-mask generation.
+- [ ] Block-mask transformation to canonical coordinates.
+- [ ] Edge-preserving repair and adaptive blending.
+- [ ] Metadata-free fallback.
+- [ ] Block-alignment tests.
+
+Gate: Source block boundaries remain correctly aligned after geometry correction.
+
+### Phase 7 — Classical binarization
+
+Status: `NOT STARTED`
+
+- [ ] Otsu from scratch.
+- [ ] Sauvola with integral images from scratch.
+- [ ] Conservative connected-component cleanup.
+- [ ] OpenCV/scikit-image comparison tests.
+- [ ] Complete C0 run on integration fixtures.
+
+Gate: C0 produces contract-valid binary output and evaluation records.
+
+### Phase 8 — Learned model integration
+
+Status: `WAITING FOR INPUT`
+
+- [ ] Choose CPU or CUDA PyTorch installation.
+- [ ] Acquire FBCNN source and checkpoint.
+- [ ] Record FBCNN commit, license, filename, and SHA-256.
+- [ ] Verify original FBCNN inference.
+- [ ] Implement and test FBCNN adapter.
+- [ ] Acquire DE-GAN source and checkpoint.
+- [ ] Record DE-GAN commit, license, filename, and SHA-256.
+- [ ] Verify original DE-GAN inference.
+- [ ] Implement and test DE-GAN adapter.
+- [ ] Implement tiling only if verified as necessary.
+
+Gate: Both adapters reproduce verified reference inference behavior.
+
+### Phase 9 — Configuration runner
+
+Status: `NOT STARTED`
+
+- [ ] Implement C0.
+- [ ] Implement C3.
+- [ ] Implement C4.
+- [ ] Implement C34.
+- [ ] Cache identical shared-stage outputs.
+- [ ] Record explicit stage failures and fallbacks.
+- [ ] Save configuration snapshots and run metadata.
+
+Gate: All configurations use the intended methods and share bit-identical cached stages where required.
+
+### Phases 10-12 — Experiments and analysis
+
+Status: `WAITING FOR INPUT`
+
+- [ ] Tune only on the development set.
+- [ ] Freeze configuration and hashes.
+- [ ] Run final held-out evaluation.
+- [ ] Calculate category metrics and paired confidence intervals.
+- [ ] Run classical-stage ablations.
+- [ ] Produce failure-case traces.
+- [ ] Generate tables and figures from real run records.
+
+Gate: Every reported value is traceable to an input, configuration, and saved run record.
+
+### Phase 13 — Demonstration application
+
+Status: `NOT STARTED`
+
+- [ ] Upload validation.
+- [ ] C0/C3/C4/C34 selection.
+- [ ] Stage-by-stage image display.
+- [ ] OCR comparison.
+- [ ] Runtime and warning display.
+- [ ] Output downloads.
+- [ ] Optional ground-truth scoring.
+
+Gate: The application calls the same runner as experiments and reproduces its outputs.
+
+### Phase 14 — Report and packaging
+
+Status: `NOT STARTED`
+
+- [ ] Generate tables and figures from measured results.
+- [ ] Complete methodology and limitations.
+- [ ] Complete failure analysis.
+- [ ] Add checkpoint and dependency provenance.
+- [ ] Run clean-environment reproduction.
+- [ ] Complete final repository audit.
+
+Gate: Another user can set up the project, provide permitted data and checkpoints, reproduce the experiments, and launch the application.
+
+## Next implementation increment
+
+The next implementation increment is OpenCV-backed geometry completion:
+
+1. Install the classical dependency group containing OpenCV.
+2. Implement page-edge and quadrilateral detection with all thresholds supplied by configuration.
+3. Implement quadrilateral validation and explicit fallback status.
+4. Implement Hough-based skew fallback.
+5. Compare custom homography and warp outputs with OpenCV on controlled fixtures.
+
+The real OCR smoke test will remain unchecked until the Tesseract executable is installed. The five-pair pilot will remain unchecked until genuine data is supplied.
+
+## Change log
+
+| Date | Change | Verification |
+| --- | --- | --- |
+| 11 October 2026 | Created implementation tracker from the current repository state | Cross-checked current files, configuration, environment audit, and last test run |
+| 11 October 2026 | Added evaluation result schema, explicit Tesseract wrapper, header-only manifest, manifest validation, and transcript validation | 33 tests passed; source coverage 82%; header-only manifest command passed |
+| 11 October 2026 | Added observed image/JPEG metadata extraction, serialization, SHA-256 calculation, and metadata CLI | 36 tests passed; source coverage 85%; empty manifest produced zero records without fabrication |
+| 11 October 2026 | Added normalized DLT, point projection, and inverse bilinear warping; fixed floating-point border handling found by tests | 42 tests passed; source coverage 85%; six focused homography tests passed |
