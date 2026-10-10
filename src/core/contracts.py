@@ -51,6 +51,7 @@ class StageResult:
     runtime_ms: float = 0.0
     warnings: list[str] = field(default_factory=list)
     diagnostics: dict[str, Any] = field(default_factory=dict)
+    diagnostic_images: dict[str, np.ndarray] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.runtime_ms < 0:
@@ -59,4 +60,8 @@ class StageResult:
             raise ValueError(f"{self.status.value} result must contain an image")
         if self.image is not None:
             validate_image_array(self.image)
+        for name, diagnostic_image in self.diagnostic_images.items():
+            if not name.strip():
+                raise ValueError("diagnostic image names must not be empty")
+            validate_image_array(diagnostic_image)
 

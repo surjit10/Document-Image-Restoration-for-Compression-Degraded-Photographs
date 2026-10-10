@@ -16,8 +16,9 @@ contains:
 - explicit text normalization, CER, WER, and recovery metrics;
 - manifest/transcript validation and observed JPEG metadata extraction;
 - normalized DLT homography, inverse bilinear warping, page detection, and skew fallback;
+- polarity-aware illumination-field estimation, safe normalization, and optional CLAHE;
 - an environment diagnostic command; and
-- unit tests for the implemented foundation.
+- unit tests for the implemented foundation and classical stages.
 
 No dataset, model checkpoint, experimental metric, or result is fabricated.
 Later phases remain unavailable until their real inputs and decisions exist.

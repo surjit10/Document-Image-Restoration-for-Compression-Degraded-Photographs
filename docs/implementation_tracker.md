@@ -24,7 +24,7 @@ Statuses must be changed only after the listed gate has actually passed. Missing
 | 2 | Evaluation engine | `IN PROGRESS` | Metrics, result schema, and explicitly configured OCR wrapper are tested; real Tesseract installation and smoke test remain |
 | 3 | Dataset acquisition and validation | `IN PROGRESS` | Guide, manifest/transcript validation, hashing, and observed JPEG metadata extraction exist; registration and real pilot data remain |
 | 4 | Classical geometry correction | `IN PROGRESS` | Detection, custom rectification, skew fallback, and OpenCV comparisons pass synthetic tests; real pilot inspection remains |
-| 5 | Classical illumination correction | `NOT STARTED` | Requires Phase 4 contracts and OpenCV |
+| 5 | Classical illumination correction | `COMPLETE` | Polarity, bounded text-scale/fixed background estimation, safe normalization, optional CLAHE, diagnostics, and fallback behavior pass tests |
 | 6 | Classical JPEG artifact repair | `NOT STARTED` | Requires pilot JPEG metadata and geometry-transform propagation |
 | 7 | Classical binarization | `NOT STARTED` | Otsu, Sauvola, cleanup, and reference verification remain |
 | 8 | Pretrained model integration | `WAITING FOR INPUT` | CPU/CUDA target and verified FBCNN/DE-GAN checkpoints are unavailable |
@@ -88,7 +88,7 @@ Last verified command:
 Last verified result:
 
 ```text
-49 passed in 0.38s
+56 passed in 0.86s
 ```
 
 Last measured source coverage: **85%**.
@@ -209,15 +209,18 @@ Gate: Synthetic transforms pass and real pilot geometry outputs can be inspected
 
 ### Phase 5 — Classical illumination
 
-Status: `NOT STARTED`
+Status: `COMPLETE`
 
-- [ ] Polarity detection.
-- [ ] Background-field estimation.
-- [ ] Safe illumination normalization.
-- [ ] Optional configuration-controlled CLAHE.
-- [ ] Synthetic shadow tests.
+- [x] Automatic or explicitly configured polarity detection.
+- [x] Fixed or bounded text/stroke-scale background-kernel selection.
+- [x] Morphological-closing or median background-field estimation.
+- [x] Safe illumination normalization with finite-value and clipping checks.
+- [x] Optional configuration-controlled CLAHE.
+- [x] Observable illumination-field and parameter diagnostics.
+- [x] Explicit unchanged-input fallback on unsafe correction.
+- [x] Uniform-field, synthetic-gradient, RGB/grayscale, polarity, and invalid-parameter tests.
 
-Gate: Known gradients are reduced without invalid values or uncontrolled text damage.
+Gate evidence: The synthetic gradient background standard deviation is reduced by at least 65%, dark strokes remain below the asserted intensity bound, uniform input is unchanged, and all safety/contract tests pass.
 
 ### Phase 6 — Classical JPEG repair
 
@@ -318,15 +321,15 @@ Gate: Another user can set up the project, provide permitted data and checkpoint
 
 ## Next implementation increment
 
-The next dataset-independent implementation increment is classical illumination correction:
+The next dataset-independent implementation increment is the safe foundation of classical JPEG repair:
 
-1. Implement explicitly configured background estimation.
-2. Implement safe illumination-field division and clipping.
-3. Add optional, configuration-controlled CLAHE.
-4. Test uniform fields, synthetic gradients, RGB/grayscale contracts, and invalid parameters.
-5. Keep development-set parameter selection pending until genuine pilot data exists.
+1. Parse available JPEG compression evidence without inventing a quality value.
+2. Represent source-grid JPEG block boundaries explicitly.
+3. Propagate the block mask through the recorded geometry transform.
+4. Add a declared metadata-free fallback.
+5. Test identity and projective block alignment before implementing adaptive repair.
 
-The real OCR smoke test will remain unchecked until the Tesseract executable is installed. The five-pair pilot will remain unchecked until genuine data is supplied.
+Repair thresholds and blends will remain unresolved until genuine pilot JPEG metadata and development images exist. The real OCR smoke test will remain unchecked until the Tesseract executable is installed. The five-pair pilot will remain unchecked until genuine data is supplied.
 
 ## Change log
 
@@ -337,3 +340,4 @@ The real OCR smoke test will remain unchecked until the Tesseract executable is 
 | 11 October 2026 | Added observed image/JPEG metadata extraction, serialization, SHA-256 calculation, and metadata CLI | 36 tests passed; source coverage 85%; empty manifest produced zero records without fabrication |
 | 11 October 2026 | Added normalized DLT, point projection, and inverse bilinear warping; fixed floating-point border handling found by tests | 42 tests passed; source coverage 85%; six focused homography tests passed |
 | 11 October 2026 | Installed OpenCV 4.11; added configurable page detection, corner ordering, page rectification, Hough skew fallback, explicit failure reporting, and OpenCV comparisons | 49 tests passed; source coverage 85%; real pilot inspection remains pending |
+| 11 October 2026 | Added polarity-aware illumination correction with fixed or text-scale kernel selection, safe normalization, optional CLAHE, diagnostic images, and an explicit safety fallback | 56 tests passed; source coverage 85%; synthetic-gradient and uniform-field gates passed |
