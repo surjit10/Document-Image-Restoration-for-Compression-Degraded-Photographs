@@ -15,7 +15,7 @@ contains:
 - RGB image loading and lossless PNG output;
 - explicit text normalization, CER, WER, and recovery metrics;
 - manifest/transcript validation and observed JPEG metadata extraction;
-- normalized DLT homography and inverse bilinear warping;
+- normalized DLT homography, inverse bilinear warping, page detection, and skew fallback;
 - an environment diagnostic command; and
 - unit tests for the implemented foundation.
 

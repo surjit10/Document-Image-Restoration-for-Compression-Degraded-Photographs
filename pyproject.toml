@@ -16,7 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 app = ["streamlit>=1.30"]
 classical = [
-    "opencv-contrib-python-headless>=4.8",
+    "opencv-contrib-python-headless>=4.8,<4.12",
     "scikit-image>=0.22",
 ]
 dev = [

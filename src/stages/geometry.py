@@ -1,0 +1,299 @@
+"""Configurable classical page detection, rectification, and skew fallback."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from time import perf_counter
+from typing import Any
+
+import cv2
+import numpy as np
+
+from src.core.contracts import StageMethod, StageResult, StageStatus
+from src.core.validation import validate_image_array
+from src.stages.homography import estimate_homography, inverse_warp_bilinear
+
+
+class GeometryError(ValueError):
+    """Raised when geometry configuration or explicit inputs are invalid."""
+
+
+@dataclass(frozen=True, slots=True)
+class PageDetectionConfig:
+    blur_kernel_size: int
+    canny_low: int
+    canny_high: int
+    polygon_epsilon_ratio: float
+    min_page_area_ratio: float
+    max_page_area_ratio: float
+
+    def __post_init__(self) -> None:
+        if self.blur_kernel_size <= 0 or self.blur_kernel_size % 2 == 0:
+            raise GeometryError("blur_kernel_size must be a positive odd integer")
+        if not 0 <= self.canny_low < self.canny_high <= 255:
+            raise GeometryError("Canny thresholds must satisfy 0 <= low < high <= 255")
+        if not 0 < self.polygon_epsilon_ratio < 1:
+            raise GeometryError("polygon_epsilon_ratio must be between 0 and 1")
+        if not 0 < self.min_page_area_ratio < self.max_page_area_ratio <= 1:
+            raise GeometryError("page area ratios must satisfy 0 < min < max <= 1")
+
+
+@dataclass(frozen=True, slots=True)
+class SkewFallbackConfig:
+    hough_threshold: int
+    min_line_length_ratio: float
+    max_line_gap_ratio: float
+    max_abs_angle_degrees: float
+
+    def __post_init__(self) -> None:
+        if self.hough_threshold <= 0:
+            raise GeometryError("hough_threshold must be positive")
+        if not 0 < self.min_line_length_ratio <= 1:
+            raise GeometryError("min_line_length_ratio must be between 0 and 1")
+        if not 0 <= self.max_line_gap_ratio <= 1:
+            raise GeometryError("max_line_gap_ratio must be between 0 and 1")
+        if not 0 < self.max_abs_angle_degrees < 45:
+            raise GeometryError("max_abs_angle_degrees must be between 0 and 45")
+
+
+@dataclass(frozen=True, slots=True)
+class GeometryConfig:
+    page: PageDetectionConfig
+    skew: SkewFallbackConfig
+    border_value: int
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.border_value <= 255:
+            raise GeometryError("border_value must be between 0 and 255")
+
+
+@dataclass(frozen=True, slots=True)
+class PageDetectionResult:
+    corners: np.ndarray | None
+    reason: str
+    diagnostics: dict[str, Any]
+
+    @property
+    def succeeded(self) -> bool:
+        return self.corners is not None
+
+
+def _grayscale(image: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) if image.ndim == 3 else image
+
+
+def order_quadrilateral(corners: np.ndarray) -> np.ndarray:
+    """Return distinct corners in top-left, top-right, bottom-right, bottom-left order."""
+
+    points = np.asarray(corners, dtype=np.float64)
+    if points.shape != (4, 2) or not np.isfinite(points).all():
+        raise GeometryError("corners must be a finite array with shape (4, 2)")
+    if len(np.unique(points, axis=0)) != 4:
+        raise GeometryError("quadrilateral corners must be distinct")
+
+    center = points.mean(axis=0)
+    angles = np.arctan2(points[:, 1] - center[1], points[:, 0] - center[0])
+    ordered = points[np.argsort(angles)]
+    start = int(np.argmin(ordered[:, 0] + ordered[:, 1]))
+    ordered = np.roll(ordered, -start, axis=0)
+    signed_twice_area = float(
+        np.sum(ordered[:, 0] * np.roll(ordered[:, 1], -1))
+        - np.sum(ordered[:, 1] * np.roll(ordered[:, 0], -1))
+    )
+    if signed_twice_area < 0:
+        ordered = ordered[[0, 3, 2, 1]]
+    if not cv2.isContourConvex(ordered.astype(np.float32).reshape(-1, 1, 2)):
+        raise GeometryError("corners do not form a convex quadrilateral")
+    return ordered
+
+
+def detect_page_quadrilateral(
+    image: np.ndarray, config: PageDetectionConfig
+) -> PageDetectionResult:
+    """Find the largest valid four-sided contour within configured area bounds."""
+
+    validate_image_array(image)
+    gray = _grayscale(image)
+    blurred = cv2.GaussianBlur(
+        gray, (config.blur_kernel_size, config.blur_kernel_size), sigmaX=0
+    )
+    edges = cv2.Canny(blurred, config.canny_low, config.canny_high)
+    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    image_area = float(image.shape[0] * image.shape[1])
+    rejected = {"area": 0, "vertices": 0, "convexity": 0}
+
+    for contour in sorted(contours, key=cv2.contourArea, reverse=True):
+        area_ratio = float(cv2.contourArea(contour)) / image_area
+        if not config.min_page_area_ratio <= area_ratio <= config.max_page_area_ratio:
+            rejected["area"] += 1
+            continue
+        perimeter = cv2.arcLength(contour, True)
+        approximation = cv2.approxPolyDP(
+            contour, config.polygon_epsilon_ratio * perimeter, True
+        )
+        if len(approximation) != 4:
+            rejected["vertices"] += 1
+            continue
+        if not cv2.isContourConvex(approximation):
+            rejected["convexity"] += 1
+            continue
+        try:
+            corners = order_quadrilateral(approximation.reshape(4, 2))
+        except GeometryError:
+            rejected["convexity"] += 1
+            continue
+        return PageDetectionResult(
+            corners=corners,
+            reason="page_quadrilateral_detected",
+            diagnostics={
+                "contour_count": len(contours),
+                "page_area_ratio": area_ratio,
+                "rejected": rejected,
+            },
+        )
+
+    return PageDetectionResult(
+        corners=None,
+        reason="no_valid_page_quadrilateral",
+        diagnostics={"contour_count": len(contours), "rejected": rejected},
+    )
+
+
+def page_output_shape(ordered_corners: np.ndarray) -> tuple[int, int]:
+    """Derive output height and width from an explicitly ordered quadrilateral."""
+
+    corners = order_quadrilateral(ordered_corners)
+    top = np.linalg.norm(corners[1] - corners[0])
+    bottom = np.linalg.norm(corners[2] - corners[3])
+    right = np.linalg.norm(corners[2] - corners[1])
+    left = np.linalg.norm(corners[3] - corners[0])
+    width = int(round(max(top, bottom))) + 1
+    height = int(round(max(left, right))) + 1
+    if width < 2 or height < 2:
+        raise GeometryError("detected page dimensions are too small")
+    return height, width
+
+
+def rectify_page(
+    image: np.ndarray, corners: np.ndarray, *, border_value: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Rectify a page with the project's custom DLT and inverse warp."""
+
+    ordered = order_quadrilateral(corners)
+    height, width = page_output_shape(ordered)
+    destination = np.array(
+        [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
+        dtype=np.float64,
+    )
+    homography = estimate_homography(ordered, destination)
+    output = inverse_warp_bilinear(
+        image, homography, (height, width), border_value=border_value
+    )
+    return output, homography
+
+
+def estimate_skew_angle(
+    image: np.ndarray,
+    page_config: PageDetectionConfig,
+    skew_config: SkewFallbackConfig,
+) -> tuple[float | None, dict[str, Any]]:
+    """Estimate text-line skew from filtered probabilistic Hough lines."""
+
+    validate_image_array(image)
+    gray = _grayscale(image)
+    edges = cv2.Canny(gray, page_config.canny_low, page_config.canny_high)
+    scale = float(max(image.shape[:2]))
+    lines = cv2.HoughLinesP(
+        edges,
+        rho=1,
+        theta=np.pi / 180.0,
+        threshold=skew_config.hough_threshold,
+        minLineLength=max(1, int(round(scale * skew_config.min_line_length_ratio))),
+        maxLineGap=max(0, int(round(scale * skew_config.max_line_gap_ratio))),
+    )
+    if lines is None:
+        return None, {"detected_line_count": 0, "accepted_angle_count": 0}
+
+    angles: list[float] = []
+    for x1, y1, x2, y2 in lines[:, 0]:
+        angle = float(np.degrees(np.arctan2(float(y2 - y1), float(x2 - x1))))
+        while angle >= 90:
+            angle -= 180
+        while angle < -90:
+            angle += 180
+        if abs(angle) <= skew_config.max_abs_angle_degrees:
+            angles.append(angle)
+    diagnostics = {
+        "detected_line_count": len(lines),
+        "accepted_angle_count": len(angles),
+    }
+    if not angles:
+        return None, diagnostics
+    angle = float(np.median(np.asarray(angles, dtype=np.float64)))
+    diagnostics["median_angle_degrees"] = angle
+    return angle, diagnostics
+
+
+def deskew_image(image: np.ndarray, angle_degrees: float, *, border_value: int) -> np.ndarray:
+    """Rotate an image to compensate for an image-coordinate line angle."""
+
+    validate_image_array(image)
+    if not np.isfinite(angle_degrees):
+        raise GeometryError("angle_degrees must be finite")
+    height, width = image.shape[:2]
+    center = ((width - 1) / 2.0, (height - 1) / 2.0)
+    rotation = cv2.getRotationMatrix2D(center, angle_degrees, 1.0)
+    border = (border_value,) * 3 if image.ndim == 3 else border_value
+    return cv2.warpAffine(
+        image,
+        rotation,
+        (width, height),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=border,
+    )
+
+
+def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
+    """Rectify a detected page or return a declared skew fallback."""
+
+    started = perf_counter()
+    detection = detect_page_quadrilateral(image, config.page)
+    if detection.succeeded:
+        assert detection.corners is not None
+        output, homography = rectify_page(
+            image, detection.corners, border_value=config.border_value
+        )
+        return StageResult(
+            image=output,
+            status=StageStatus.SUCCESS,
+            method=StageMethod.CLASSICAL,
+            runtime_ms=(perf_counter() - started) * 1000.0,
+            diagnostics={
+                **detection.diagnostics,
+                "homography": homography.tolist(),
+                "corners": detection.corners.tolist(),
+            },
+        )
+
+    angle, skew_diagnostics = estimate_skew_angle(image, config.page, config.skew)
+    if angle is None:
+        return StageResult(
+            image=None,
+            status=StageStatus.FAILED,
+            method=StageMethod.CLASSICAL,
+            runtime_ms=(perf_counter() - started) * 1000.0,
+            warnings=[detection.reason, "skew_fallback_unavailable"],
+            diagnostics={**detection.diagnostics, **skew_diagnostics},
+        )
+
+    output = deskew_image(image, angle, border_value=config.border_value)
+    return StageResult(
+        image=output,
+        status=StageStatus.FALLBACK,
+        method=StageMethod.CLASSICAL,
+        runtime_ms=(perf_counter() - started) * 1000.0,
+        warnings=[detection.reason],
+        diagnostics={**detection.diagnostics, **skew_diagnostics},
+    )
+

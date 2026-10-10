@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import cv2
 
 from src.stages.homography import (
     HomographyError,
@@ -57,4 +58,37 @@ def test_invalid_output_shape_and_singular_matrix_are_rejected() -> None:
         inverse_warp_bilinear(image, np.eye(3), (0, 2), border_value=0)
     with pytest.raises(HomographyError, match="invertible"):
         inverse_warp_bilinear(image, np.zeros((3, 3)), (2, 2), border_value=0)
+
+
+def test_custom_homography_matches_opencv() -> None:
+    source = np.array([[3, 2], [50, 4], [47, 40], [1, 38]], dtype=np.float64)
+    destination = np.array([[0, 0], [60, 0], [60, 45], [0, 45]], dtype=np.float64)
+    custom = estimate_homography(source, destination)
+    reference = cv2.getPerspectiveTransform(
+        source.astype(np.float32), destination.astype(np.float32)
+    )
+    custom /= custom[2, 2]
+    reference /= reference[2, 2]
+    np.testing.assert_allclose(custom, reference, atol=1e-5)
+
+
+def test_custom_inverse_warp_matches_opencv_within_interpolation_tolerance() -> None:
+    image = np.arange(64, dtype=np.uint8).reshape(8, 8)
+    homography = np.array(
+        [[1.0, 0.02, 0.35], [-0.01, 1.0, 0.40], [0.0002, 0.0001, 1.0]],
+        dtype=np.float64,
+    )
+    custom = inverse_warp_bilinear(image, homography, (8, 8), border_value=255)
+    reference = cv2.warpPerspective(
+        image,
+        homography,
+        (8, 8),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=255,
+    )
+    difference = np.abs(custom.astype(np.int16) - reference.astype(np.int16))
+    assert np.mean(difference) < 1.0
+    assert np.max(difference) <= 4
+
 

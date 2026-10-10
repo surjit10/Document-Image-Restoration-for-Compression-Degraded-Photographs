@@ -138,46 +138,71 @@ def inverse_warp_bilinear(
 
     height, width = image.shape[:2]
     coordinate_tolerance = 1e-9
-    valid = (
+    source_x[np.abs(source_x) <= coordinate_tolerance] = 0.0
+    source_y[np.abs(source_y) <= coordinate_tolerance] = 0.0
+    source_x[np.abs(source_x - (width - 1)) <= coordinate_tolerance] = width - 1
+    source_y[np.abs(source_y - (height - 1)) <= coordinate_tolerance] = height - 1
+    contributes = (
         finite
-        & (source_x >= -coordinate_tolerance)
-        & (source_x <= width - 1 + coordinate_tolerance)
-        & (source_y >= -coordinate_tolerance)
-        & (source_y <= height - 1 + coordinate_tolerance)
+        & (source_x > -1.0)
+        & (source_x < width)
+        & (source_y > -1.0)
+        & (source_y < height)
     )
 
     channels = () if image.ndim == 2 else (image.shape[2],)
     output = np.full((output_height, output_width) + channels, border_value, dtype=np.float64)
-    if not np.any(valid):
+    if not np.any(contributes):
         return output.astype(np.uint8)
 
-    x = np.clip(source_x[valid], 0.0, width - 1)
-    y = np.clip(source_y[valid], 0.0, height - 1)
+    x = source_x[contributes]
+    y = source_y[contributes]
     x0 = np.floor(x).astype(np.int64)
     y0 = np.floor(y).astype(np.int64)
-    x1 = np.minimum(x0 + 1, width - 1)
-    y1 = np.minimum(y0 + 1, height - 1)
+    x1 = x0 + 1
+    y1 = y0 + 1
     dx = x - x0
     dy = y - y0
 
+    def sample(sample_x: np.ndarray, sample_y: np.ndarray) -> np.ndarray:
+        inside = (
+            (sample_x >= 0)
+            & (sample_x < width)
+            & (sample_y >= 0)
+            & (sample_y < height)
+        )
+        if image.ndim == 2:
+            sampled = np.full(len(sample_x), border_value, dtype=np.float64)
+        else:
+            sampled = np.full(
+                (len(sample_x), image.shape[2]), border_value, dtype=np.float64
+            )
+        sampled[inside] = image[sample_y[inside], sample_x[inside]]
+        return sampled
+
+    top_left = sample(x0, y0)
+    top_right = sample(x1, y0)
+    bottom_left = sample(x0, y1)
+    bottom_right = sample(x1, y1)
+
     if image.ndim == 2:
         values = (
-            image[y0, x0] * (1.0 - dx) * (1.0 - dy)
-            + image[y0, x1] * dx * (1.0 - dy)
-            + image[y1, x0] * (1.0 - dx) * dy
-            + image[y1, x1] * dx * dy
+            top_left * (1.0 - dx) * (1.0 - dy)
+            + top_right * dx * (1.0 - dy)
+            + bottom_left * (1.0 - dx) * dy
+            + bottom_right * dx * dy
         )
-        output.ravel()[valid] = values
+        output.ravel()[contributes] = values
     else:
         dx = dx[:, None]
         dy = dy[:, None]
         values = (
-            image[y0, x0] * (1.0 - dx) * (1.0 - dy)
-            + image[y0, x1] * dx * (1.0 - dy)
-            + image[y1, x0] * (1.0 - dx) * dy
-            + image[y1, x1] * dx * dy
+            top_left * (1.0 - dx) * (1.0 - dy)
+            + top_right * dx * (1.0 - dy)
+            + bottom_left * (1.0 - dx) * dy
+            + bottom_right * dx * dy
         )
-        output.reshape(-1, image.shape[2])[valid] = values
+        output.reshape(-1, image.shape[2])[contributes] = values
 
     return np.clip(np.rint(output), 0, 255).astype(np.uint8)
 

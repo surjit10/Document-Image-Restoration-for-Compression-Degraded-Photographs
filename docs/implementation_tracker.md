@@ -23,7 +23,7 @@ Statuses must be changed only after the listed gate has actually passed. Missing
 | 1 | Repository and foundation | `COMPLETE` | Folder structure, packaging, `.venv`, configuration loader, image contracts, image I/O, utilities, environment check, and tests exist |
 | 2 | Evaluation engine | `IN PROGRESS` | Metrics, result schema, and explicitly configured OCR wrapper are tested; real Tesseract installation and smoke test remain |
 | 3 | Dataset acquisition and validation | `IN PROGRESS` | Guide, manifest/transcript validation, hashing, and observed JPEG metadata extraction exist; registration and real pilot data remain |
-| 4 | Classical geometry correction | `IN PROGRESS` | Custom normalized DLT and inverse bilinear warp pass synthetic tests; page detection, fallback, and OpenCV comparison remain |
+| 4 | Classical geometry correction | `IN PROGRESS` | Detection, custom rectification, skew fallback, and OpenCV comparisons pass synthetic tests; real pilot inspection remains |
 | 5 | Classical illumination correction | `NOT STARTED` | Requires Phase 4 contracts and OpenCV |
 | 6 | Classical JPEG artifact repair | `NOT STARTED` | Requires pilot JPEG metadata and geometry-transform propagation |
 | 7 | Classical binarization | `NOT STARTED` | Otsu, Sauvola, cleanup, and reference verification remain |
@@ -88,7 +88,7 @@ Last verified command:
 Last verified result:
 
 ```text
-42 passed in 0.52s
+49 passed in 0.38s
 ```
 
 Last measured source coverage: **85%**.
@@ -97,13 +97,12 @@ Foundation environment check: **passed**.
 
 Full environment audit still reports these future-phase dependencies as unavailable:
 
-- OpenCV (`cv2`)
 - pytesseract
 - Tesseract executable
 - PyTorch
 - torchvision
 
-Streamlit and scikit-image are available.
+OpenCV 4.11, Streamlit, and scikit-image are available.
 
 ## Unresolved decisions
 
@@ -197,13 +196,14 @@ Gate: Every accepted record has a real original, transmitted image, transcript, 
 
 Status: `IN PROGRESS`
 
-- [ ] Page-edge detection.
-- [ ] Quadrilateral selection and validation.
+- [x] Page-edge detection with explicit configuration.
+- [x] Quadrilateral selection and validation.
 - [x] Normalized DLT homography from scratch.
 - [x] Inverse bilinear warping from scratch.
-- [ ] Hough-based skew fallback.
+- [x] Hough-based skew fallback.
 - [x] Synthetic identity, translation, interpolation, projective, and degeneracy tests.
-- [ ] OpenCV comparison tests.
+- [x] OpenCV homography and warp comparison tests.
+- [ ] Inspect geometry outputs on genuine pilot pairs.
 
 Gate: Synthetic transforms pass and real pilot geometry outputs can be inspected.
 
@@ -318,13 +318,13 @@ Gate: Another user can set up the project, provide permitted data and checkpoint
 
 ## Next implementation increment
 
-The next implementation increment is OpenCV-backed geometry completion:
+The next dataset-independent implementation increment is classical illumination correction:
 
-1. Install the classical dependency group containing OpenCV.
-2. Implement page-edge and quadrilateral detection with all thresholds supplied by configuration.
-3. Implement quadrilateral validation and explicit fallback status.
-4. Implement Hough-based skew fallback.
-5. Compare custom homography and warp outputs with OpenCV on controlled fixtures.
+1. Implement explicitly configured background estimation.
+2. Implement safe illumination-field division and clipping.
+3. Add optional, configuration-controlled CLAHE.
+4. Test uniform fields, synthetic gradients, RGB/grayscale contracts, and invalid parameters.
+5. Keep development-set parameter selection pending until genuine pilot data exists.
 
 The real OCR smoke test will remain unchecked until the Tesseract executable is installed. The five-pair pilot will remain unchecked until genuine data is supplied.
 
@@ -336,3 +336,4 @@ The real OCR smoke test will remain unchecked until the Tesseract executable is 
 | 11 October 2026 | Added evaluation result schema, explicit Tesseract wrapper, header-only manifest, manifest validation, and transcript validation | 33 tests passed; source coverage 82%; header-only manifest command passed |
 | 11 October 2026 | Added observed image/JPEG metadata extraction, serialization, SHA-256 calculation, and metadata CLI | 36 tests passed; source coverage 85%; empty manifest produced zero records without fabrication |
 | 11 October 2026 | Added normalized DLT, point projection, and inverse bilinear warping; fixed floating-point border handling found by tests | 42 tests passed; source coverage 85%; six focused homography tests passed |
+| 11 October 2026 | Installed OpenCV 4.11; added configurable page detection, corner ordering, page rectification, Hough skew fallback, explicit failure reporting, and OpenCV comparisons | 49 tests passed; source coverage 85%; real pilot inspection remains pending |
