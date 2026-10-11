@@ -18,6 +18,7 @@ contains:
 - normalized DLT homography, inverse bilinear warping, page detection, and skew fallback;
 - polarity-aware illumination-field estimation, safe normalization, and optional CLAHE;
 - bounded JPEG artifact repair using quantization evidence, transformed block masks, and edge protection;
+- custom Otsu and integral-image Sauvola binarization with conservative component cleanup;
 - one deterministic synthetic document pair for local smoke testing;
 - an environment diagnostic command; and
 - unit tests for the implemented foundation and classical stages.

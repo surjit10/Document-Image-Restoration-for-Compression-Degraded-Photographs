@@ -26,7 +26,7 @@ Statuses must be changed only after the listed gate has actually passed. Missing
 | 4 | Classical geometry correction | `IN PROGRESS` | Detection, custom rectification, skew fallback, and OpenCV comparisons pass synthetic tests; real pilot inspection remains |
 | 5 | Classical illumination correction | `COMPLETE` | Polarity, bounded text-scale/fixed background estimation, safe normalization, optional CLAHE, diagnostics, and fallback behavior pass tests |
 | 6 | Classical JPEG artifact repair | `COMPLETE` | Component-aware severity, transformed block masks, edge-preserving candidate filtering, bounded blending, edge protection, fixed baseline, and metadata-free fallback pass tests |
-| 7 | Classical binarization | `NOT STARTED` | Otsu, Sauvola, cleanup, and reference verification remain |
+| 7 | Classical binarization | `IN PROGRESS` | Custom Otsu/Sauvola, conservative cleanup, reference comparisons, and a local real-file stage-chain smoke test pass; formal C0 runner remains |
 | 8 | Pretrained model integration | `WAITING FOR INPUT` | CPU/CUDA target and verified FBCNN/DE-GAN checkpoints are unavailable |
 | 9 | Four-configuration integration | `NOT STARTED` | Depends on Phases 4-8 |
 | 10 | Development-only tuning | `WAITING FOR INPUT` | Requires completed development dataset and integrated pipeline |
@@ -89,10 +89,10 @@ Last verified command:
 Last verified result:
 
 ```text
-74 passed in 0.87s
+83 passed in 1.07s
 ```
 
-Last measured source coverage: **85%**.
+Last measured source coverage: **86%**.
 
 Foundation environment check: **passed**.
 
@@ -245,13 +245,17 @@ Gate evidence: Pillow table ordering and component mapping are handled explicitl
 
 ### Phase 7 — Classical binarization
 
-Status: `NOT STARTED`
+Status: `IN PROGRESS`
 
-- [ ] Otsu from scratch.
-- [ ] Sauvola with integral images from scratch.
-- [ ] Conservative connected-component cleanup.
-- [ ] OpenCV/scikit-image comparison tests.
+- [x] Deterministic Otsu from scratch with uniform-image and tie handling.
+- [x] Sauvola with integral images and explicit padding from scratch.
+- [x] Conservative connected-component cleanup with local-context preservation.
+- [x] OpenCV Otsu and scikit-image Sauvola comparison tests.
+- [x] Binary value, dimension, RGB/grayscale, punctuation, and invalid-configuration tests.
+- [x] Temporary geometry-to-binarization smoke test on the local WhatsApp control pair.
 - [ ] Complete C0 run on integration fixtures.
+
+Current evidence: The custom methods match their reference implementations; cleanup removes an isolated speck while preserving nearby punctuation; the temporary WhatsApp control produces a 370x898 image containing only 0 and 255. The formal reusable C0 runner is still required for the phase gate.
 
 Gate: C0 produces contract-valid binary output and evaluation records.
 
@@ -329,13 +333,13 @@ Gate: Another user can set up the project, provide permitted data and checkpoint
 
 ## Next implementation increment
 
-The next dataset-independent implementation increment is classical binarization:
+The next implementation increment is the reusable classical C0 runner, moved earlier to expose integration problems before learned-model work:
 
-1. Implement deterministic Otsu thresholding from scratch.
-2. Verify it against OpenCV under the same threshold convention.
-3. Implement Sauvola thresholding with integral images and explicit padding.
-4. Add conservative connected-component cleanup with fully configured limits.
-5. Test uniform images, threshold ties, small text, borders, and RGB/grayscale contracts.
+1. Execute geometry, illumination, artifact repair, and binarization through one runner.
+2. Validate that transmitted metadata dimensions match the actual geometry input.
+3. Stop explicitly when a required stage fails; never pass a missing image onward.
+4. Save lossless intermediate images, diagnostics, configuration snapshots, and runtimes.
+5. Run C0 on `sample_01` and the temporary WhatsApp control pair.
 
 Final repair thresholds and blends will remain unresolved until genuine pilot JPEG metadata and development images exist. The real OCR smoke test will remain unchecked until the Tesseract executable is installed. The five-pair pilot will remain unchecked until genuine data is supplied.
 
@@ -352,3 +356,4 @@ Final repair thresholds and blends will remain unresolved until genuine pilot JP
 | 11 October 2026 | Added one deterministic synthetic original/degraded document pair, transcript, usage warning, and reproducible generator | Visual inspection passed; 56 tests passed; fixture is explicitly excluded from real results |
 | 11 October 2026 | Added component-aware JPEG quantization evidence, raw severity extraction, source-grid block masks, geometry-aware mask propagation, explicit evidence fallback, and transform recording for skew fallback | 67 tests passed; source coverage 85%; identity/projective alignment and strong/weak JPEG tests passed |
 | 11 October 2026 | Added configured Sobel edge protection, bilateral candidate filtering, linear or fixed severity mapping, bounded block-local blending, metadata-free conservative fallback, and diagnostic images | 74 tests passed; source coverage 85%; dimensions, alpha bounds, locality, no-op, and edge-protection tests passed |
+| 11 October 2026 | Added custom deterministic Otsu, integral-image Sauvola, conservative context-aware component cleanup, reference comparisons, and Stage 4 diagnostics | 83 tests passed; source coverage 86%; temporary WhatsApp control completed geometry through binarization with a contract-valid 370x898 binary output |
