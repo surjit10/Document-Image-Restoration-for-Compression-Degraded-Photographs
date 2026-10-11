@@ -87,6 +87,9 @@ def test_geometry_stage_reports_fallback_and_failure_explicitly() -> None:
     fallback = process_geometry(lined, config)
     assert fallback.status == StageStatus.FALLBACK
     assert fallback.image is not None
+    transform = np.asarray(fallback.diagnostics["source_to_canonical"])
+    assert transform.shape == (3, 3)
+    assert np.isfinite(transform).all()
 
     blank = np.full((180, 300), 255, dtype=np.uint8)
     failed = process_geometry(blank, config)

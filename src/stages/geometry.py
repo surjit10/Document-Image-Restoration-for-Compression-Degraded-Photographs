@@ -238,20 +238,32 @@ def deskew_image(image: np.ndarray, angle_degrees: float, *, border_value: int) 
     """Rotate an image to compensate for an image-coordinate line angle."""
 
     validate_image_array(image)
-    if not np.isfinite(angle_degrees):
-        raise GeometryError("angle_degrees must be finite")
+    transform = deskew_transform(image.shape[:2], angle_degrees)
     height, width = image.shape[:2]
-    center = ((width - 1) / 2.0, (height - 1) / 2.0)
-    rotation = cv2.getRotationMatrix2D(center, angle_degrees, 1.0)
     border = (border_value,) * 3 if image.ndim == 3 else border_value
     return cv2.warpAffine(
         image,
-        rotation,
+        transform[:2],
         (width, height),
         flags=cv2.INTER_LINEAR,
         borderMode=cv2.BORDER_CONSTANT,
         borderValue=border,
     )
+
+
+def deskew_transform(
+    image_shape: tuple[int, int], angle_degrees: float
+) -> np.ndarray:
+    """Return the source-to-output homogeneous transform used for deskewing."""
+
+    if len(image_shape) != 2 or image_shape[0] <= 0 or image_shape[1] <= 0:
+        raise GeometryError("image_shape must contain positive height and width")
+    if not np.isfinite(angle_degrees):
+        raise GeometryError("angle_degrees must be finite")
+    height, width = image_shape
+    center = ((width - 1) / 2.0, (height - 1) / 2.0)
+    affine = cv2.getRotationMatrix2D(center, angle_degrees, 1.0)
+    return np.vstack((affine, np.array([0.0, 0.0, 1.0], dtype=np.float64)))
 
 
 def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
@@ -272,6 +284,7 @@ def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
             diagnostics={
                 **detection.diagnostics,
                 "homography": homography.tolist(),
+                "source_to_canonical": homography.tolist(),
                 "corners": detection.corners.tolist(),
             },
         )
@@ -287,6 +300,7 @@ def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
             diagnostics={**detection.diagnostics, **skew_diagnostics},
         )
 
+    source_to_canonical = deskew_transform(image.shape[:2], angle)
     output = deskew_image(image, angle, border_value=config.border_value)
     return StageResult(
         image=output,
@@ -294,6 +308,10 @@ def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
         method=StageMethod.CLASSICAL,
         runtime_ms=(perf_counter() - started) * 1000.0,
         warnings=[detection.reason],
-        diagnostics={**detection.diagnostics, **skew_diagnostics},
+        diagnostics={
+            **detection.diagnostics,
+            **skew_diagnostics,
+            "source_to_canonical": source_to_canonical.tolist(),
+        },
     )
 
