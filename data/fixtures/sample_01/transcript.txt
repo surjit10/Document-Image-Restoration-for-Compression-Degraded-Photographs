@@ -1,0 +1,12 @@
+DOCUMENT RESTORATION TEST
+Reference ID: SYNTHETIC_0001
+This page is a generated test fixture.
+It contains text, numbers, and a small table.
+Compression may soften edges and character strokes.
+The quick brown fox jumps over the lazy dog.
+Digits: 0123456789 Amount: 1,234.50
+ITEM VALUE
+Page detection Enabled
+Illumination Gradient
+JPEG quality Degraded
+TEST

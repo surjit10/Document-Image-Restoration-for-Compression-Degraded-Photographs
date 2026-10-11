@@ -17,6 +17,7 @@ contains:
 - manifest/transcript validation and observed JPEG metadata extraction;
 - normalized DLT homography, inverse bilinear warping, page detection, and skew fallback;
 - polarity-aware illumination-field estimation, safe normalization, and optional CLAHE;
+- one deterministic synthetic document pair for local smoke testing;
 - an environment diagnostic command; and
 - unit tests for the implemented foundation and classical stages.
 
@@ -53,6 +54,18 @@ before installing the learned-model requirements.
 
 Tesseract is a system program as well as a Python dependency. The environment
 check reports whether its executable is available.
+
+## Synthetic smoke-test sample
+
+The single sample in `data/fixtures/sample_01/` contains an original image, a
+simulated compression-degraded image, and a transcript. Recreate it with:
+
+```bash
+.venv/bin/python scripts/create_sample_fixture.py
+```
+
+It is a software fixture, not a genuine messaging-platform pair, and must not
+be included in reported experimental results.
 
 ## Next required human decision
 

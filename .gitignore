@@ -20,6 +20,12 @@ data/fixtures/**
 !data/fixtures/**/
 !data/**/.gitkeep
 
+# Keep only the deterministic synthetic smoke-test sample.
+!data/fixtures/sample_01/README.md
+!data/fixtures/sample_01/original.jpg
+!data/fixtures/sample_01/transcript.txt
+!data/fixtures/sample_01/transmitted.jpg
+
 models/checkpoints/**
 !models/checkpoints/**/
 !models/checkpoints/**/.gitkeep

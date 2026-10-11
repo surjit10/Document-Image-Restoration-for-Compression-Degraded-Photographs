@@ -73,6 +73,7 @@ Statuses must be changed only after the listed gate has actually passed. Missing
 - [x] Created empty raw, transcript, manifest, processed, development, and fixture directories.
 - [x] Created the short dataset collection guide.
 - [x] Mark document/file-mode and natural-photo controls as required in the short guide.
+- [x] Added one deterministic synthetic document pair for smoke testing only.
 - [ ] Select the primary messaging platform.
 - [ ] Collect the five-pair platform pilot.
 - [ ] Create verified pilot transcripts.
@@ -341,3 +342,4 @@ Repair thresholds and blends will remain unresolved until genuine pilot JPEG met
 | 11 October 2026 | Added normalized DLT, point projection, and inverse bilinear warping; fixed floating-point border handling found by tests | 42 tests passed; source coverage 85%; six focused homography tests passed |
 | 11 October 2026 | Installed OpenCV 4.11; added configurable page detection, corner ordering, page rectification, Hough skew fallback, explicit failure reporting, and OpenCV comparisons | 49 tests passed; source coverage 85%; real pilot inspection remains pending |
 | 11 October 2026 | Added polarity-aware illumination correction with fixed or text-scale kernel selection, safe normalization, optional CLAHE, diagnostic images, and an explicit safety fallback | 56 tests passed; source coverage 85%; synthetic-gradient and uniform-field gates passed |
+| 11 October 2026 | Added one deterministic synthetic original/degraded document pair, transcript, usage warning, and reproducible generator | Visual inspection passed; 56 tests passed; fixture is explicitly excluded from real results |
