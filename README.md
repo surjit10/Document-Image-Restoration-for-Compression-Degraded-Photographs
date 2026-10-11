@@ -17,7 +17,7 @@ contains:
 - manifest/transcript validation and observed JPEG metadata extraction;
 - normalized DLT homography, inverse bilinear warping, page detection, and skew fallback;
 - polarity-aware illumination-field estimation, safe normalization, and optional CLAHE;
-- JPEG quantization evidence, source block-grid masks, and geometry-aware mask propagation;
+- bounded JPEG artifact repair using quantization evidence, transformed block masks, and edge protection;
 - one deterministic synthetic document pair for local smoke testing;
 - an environment diagnostic command; and
 - unit tests for the implemented foundation and classical stages.

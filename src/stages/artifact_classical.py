@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from time import perf_counter
 from typing import Any
 
 import cv2
 import numpy as np
 
+from src.core.contracts import StageMethod, StageResult, StageStatus
 from src.core.validation import validate_image_array
 from src.dataset.jpeg_parser import ImageMetadata
 
@@ -24,6 +26,11 @@ class ArtifactRepairError(ValueError):
 class EvidenceMode(StrEnum):
     QUANTIZATION_AWARE = "quantization_aware"
     METADATA_FREE_FALLBACK = "metadata_free_fallback"
+
+
+class SeverityMappingMode(StrEnum):
+    LINEAR_CLIPPED = "linear_clipped"
+    FIXED_BASELINE = "fixed_baseline"
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +74,83 @@ class ArtifactEvidenceConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class SeverityMappingConfig:
+    mode: SeverityMappingMode
+    lower_bound: float | None
+    upper_bound: float | None
+    fixed_strength: float | None
+
+    def __post_init__(self) -> None:
+        if self.mode == SeverityMappingMode.LINEAR_CLIPPED:
+            if self.lower_bound is None or self.upper_bound is None:
+                raise ArtifactRepairError(
+                    "linear severity mapping requires lower_bound and upper_bound"
+                )
+            if not np.isfinite(self.lower_bound) or not np.isfinite(self.upper_bound):
+                raise ArtifactRepairError("severity bounds must be finite")
+            if self.lower_bound < 0 or self.upper_bound <= self.lower_bound:
+                raise ArtifactRepairError(
+                    "severity bounds must satisfy 0 <= lower_bound < upper_bound"
+                )
+            if self.fixed_strength is not None:
+                raise ArtifactRepairError(
+                    "fixed_strength must be null for linear severity mapping"
+                )
+        elif self.mode == SeverityMappingMode.FIXED_BASELINE:
+            if self.lower_bound is not None or self.upper_bound is not None:
+                raise ArtifactRepairError(
+                    "severity bounds must be null for fixed baseline mapping"
+                )
+            if (
+                self.fixed_strength is None
+                or not np.isfinite(self.fixed_strength)
+                or not 0 <= self.fixed_strength <= 1
+            ):
+                raise ArtifactRepairError(
+                    "fixed_strength must be in [0, 1] for fixed baseline mapping"
+                )
+        else:
+            raise ArtifactRepairError(f"unsupported severity mapping mode: {self.mode}")
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactFilterConfig:
+    severity_mapping: SeverityMappingConfig
+    bilateral_diameter: int
+    bilateral_sigma_color: float
+    bilateral_sigma_space: float
+    sobel_kernel_size: int
+    edge_scale: float
+    edge_protection_power: float
+    maximum_blend_strength: float
+    metadata_free_strength: float
+
+    def __post_init__(self) -> None:
+        if self.bilateral_diameter <= 0 or self.bilateral_diameter % 2 == 0:
+            raise ArtifactRepairError("bilateral_diameter must be a positive odd integer")
+        if self.bilateral_sigma_color <= 0 or not np.isfinite(
+            self.bilateral_sigma_color
+        ):
+            raise ArtifactRepairError("bilateral_sigma_color must be positive and finite")
+        if self.bilateral_sigma_space <= 0 or not np.isfinite(
+            self.bilateral_sigma_space
+        ):
+            raise ArtifactRepairError("bilateral_sigma_space must be positive and finite")
+        if self.sobel_kernel_size not in {1, 3, 5, 7}:
+            raise ArtifactRepairError("sobel_kernel_size must be one of 1, 3, 5, or 7")
+        if self.edge_scale <= 0 or not np.isfinite(self.edge_scale):
+            raise ArtifactRepairError("edge_scale must be positive and finite")
+        if self.edge_protection_power <= 0 or not np.isfinite(
+            self.edge_protection_power
+        ):
+            raise ArtifactRepairError("edge_protection_power must be positive and finite")
+        if not 0 <= self.maximum_blend_strength <= 1:
+            raise ArtifactRepairError("maximum_blend_strength must be in [0, 1]")
+        if not 0 <= self.metadata_free_strength <= 1:
+            raise ArtifactRepairError("metadata_free_strength must be in [0, 1]")
+
+
+@dataclass(frozen=True, slots=True)
 class ArtifactEvidence:
     mode: EvidenceMode
     raw_quantization_severity: float | None
@@ -74,6 +158,15 @@ class ArtifactEvidence:
     transformed_block_mask: np.ndarray | None
     diagnostics: dict[str, Any]
     warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactRepair:
+    image: np.ndarray
+    filtered_candidate: np.ndarray
+    edge_strength: np.ndarray
+    alpha: np.ndarray
+    diagnostics: dict[str, Any]
 
 
 def luminance_quantization_table(
@@ -133,6 +226,24 @@ def estimate_quantization_severity(
     if not np.isfinite(severity):
         raise ArtifactRepairError("quantization severity is not finite")
     return severity
+
+
+def map_quantization_severity(
+    raw_severity: float, config: SeverityMappingConfig
+) -> float:
+    """Map a raw statistic to a bounded strength using an explicit policy."""
+
+    if not np.isfinite(raw_severity) or raw_severity < 0:
+        raise ArtifactRepairError("raw_severity must be non-negative and finite")
+    if config.mode == SeverityMappingMode.FIXED_BASELINE:
+        assert config.fixed_strength is not None
+        return float(config.fixed_strength)
+    assert config.lower_bound is not None
+    assert config.upper_bound is not None
+    scaled = (raw_severity - config.lower_bound) / (
+        config.upper_bound - config.lower_bound
+    )
+    return float(np.clip(scaled, 0.0, 1.0))
 
 
 def build_source_jpeg_block_mask(
@@ -256,6 +367,189 @@ def prepare_artifact_evidence(
             ),
         },
         warnings=(),
+    )
+
+
+def calculate_edge_strength(
+    image: np.ndarray, config: ArtifactFilterConfig
+) -> np.ndarray:
+    """Calculate a configured [0, 1] Sobel magnitude for edge protection."""
+
+    validate_image_array(image)
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) if image.ndim == 3 else image
+    gray_float = gray.astype(np.float64)
+    gradient_x = cv2.Sobel(
+        gray_float,
+        cv2.CV_64F,
+        1,
+        0,
+        ksize=config.sobel_kernel_size,
+        borderType=cv2.BORDER_REFLECT,
+    )
+    gradient_y = cv2.Sobel(
+        gray_float,
+        cv2.CV_64F,
+        0,
+        1,
+        ksize=config.sobel_kernel_size,
+        borderType=cv2.BORDER_REFLECT,
+    )
+    magnitude = np.hypot(gradient_x, gradient_y)
+    return np.clip(magnitude / config.edge_scale, 0.0, 1.0)
+
+
+def create_filtered_candidate(
+    image: np.ndarray, config: ArtifactFilterConfig
+) -> np.ndarray:
+    """Create an edge-preserving candidate without replacing the input."""
+
+    validate_image_array(image)
+    candidate = cv2.bilateralFilter(
+        image,
+        d=config.bilateral_diameter,
+        sigmaColor=config.bilateral_sigma_color,
+        sigmaSpace=config.bilateral_sigma_space,
+        borderType=cv2.BORDER_REFLECT,
+    )
+    validate_image_array(candidate)
+    return candidate
+
+
+def calculate_blending_map(
+    evidence: ArtifactEvidence,
+    edge_strength: np.ndarray,
+    config: ArtifactFilterConfig,
+) -> tuple[np.ndarray, float]:
+    """Calculate bounded alpha with block locality and text-edge protection."""
+
+    edges = np.asarray(edge_strength, dtype=np.float64)
+    if edges.ndim != 2 or not np.isfinite(edges).all():
+        raise ArtifactRepairError("edge_strength must be a finite two-dimensional array")
+    if np.any(edges < 0) or np.any(edges > 1):
+        raise ArtifactRepairError("edge_strength must be bounded to [0, 1]")
+
+    if evidence.mode == EvidenceMode.QUANTIZATION_AWARE:
+        if evidence.raw_quantization_severity is None:
+            raise ArtifactRepairError(
+                "quantization-aware evidence requires a raw severity"
+            )
+        if evidence.transformed_block_mask is None:
+            raise ArtifactRepairError(
+                "quantization-aware evidence requires a transformed block mask"
+            )
+        validate_image_array(evidence.transformed_block_mask)
+        if evidence.transformed_block_mask.shape != edges.shape:
+            raise ArtifactRepairError(
+                "transformed block mask must match the processed image dimensions"
+            )
+        spatial_weight = evidence.transformed_block_mask.astype(np.float64) / 255.0
+        severity_strength = map_quantization_severity(
+            evidence.raw_quantization_severity, config.severity_mapping
+        )
+    elif evidence.mode == EvidenceMode.METADATA_FREE_FALLBACK:
+        spatial_weight = np.ones(edges.shape, dtype=np.float64)
+        severity_strength = config.metadata_free_strength
+    else:
+        raise ArtifactRepairError(f"unsupported evidence mode: {evidence.mode}")
+
+    edge_protection = np.power(1.0 - edges, config.edge_protection_power)
+    alpha = (
+        config.maximum_blend_strength
+        * severity_strength
+        * spatial_weight
+        * edge_protection
+    )
+    return np.clip(alpha, 0.0, config.maximum_blend_strength), severity_strength
+
+
+def repair_artifacts_classical(
+    image: np.ndarray,
+    evidence: ArtifactEvidence,
+    config: ArtifactFilterConfig,
+) -> ArtifactRepair:
+    """Blend an edge-preserving candidate with explicit bounded strength."""
+
+    validate_image_array(image)
+    edge_strength = calculate_edge_strength(image, config)
+    candidate = create_filtered_candidate(image, config)
+    alpha, severity_strength = calculate_blending_map(evidence, edge_strength, config)
+
+    alpha_channels = alpha[:, :, None] if image.ndim == 3 else alpha
+    blended = (
+        (1.0 - alpha_channels) * image.astype(np.float64)
+        + alpha_channels * candidate.astype(np.float64)
+    )
+    output = np.clip(np.rint(blended), 0, 255).astype(np.uint8)
+    validate_image_array(output)
+    return ArtifactRepair(
+        image=output,
+        filtered_candidate=candidate,
+        edge_strength=edge_strength,
+        alpha=alpha,
+        diagnostics={
+            **evidence.diagnostics,
+            "evidence_mode": evidence.mode.value,
+            "severity_mapping_mode": config.severity_mapping.mode.value,
+            "mapped_severity_strength": severity_strength,
+            "maximum_blend_strength": config.maximum_blend_strength,
+            "alpha_min": float(alpha.min()),
+            "alpha_max": float(alpha.max()),
+            "alpha_mean": float(alpha.mean()),
+            "bilateral_diameter": config.bilateral_diameter,
+            "bilateral_sigma_color": config.bilateral_sigma_color,
+            "bilateral_sigma_space": config.bilateral_sigma_space,
+            "sobel_kernel_size": config.sobel_kernel_size,
+            "edge_scale": config.edge_scale,
+            "edge_protection_power": config.edge_protection_power,
+        },
+    )
+
+
+def process_artifact_repair(
+    image: np.ndarray,
+    evidence: ArtifactEvidence,
+    config: ArtifactFilterConfig,
+) -> StageResult:
+    """Run classical repair with observable success or fallback status."""
+
+    started = perf_counter()
+    try:
+        repair = repair_artifacts_classical(image, evidence, config)
+    except (ArtifactRepairError, cv2.error, FloatingPointError) as exc:
+        return StageResult(
+            image=None,
+            status=StageStatus.FAILED,
+            method=StageMethod.CLASSICAL,
+            runtime_ms=(perf_counter() - started) * 1000.0,
+            warnings=[str(exc)],
+            diagnostics={"evidence_mode": evidence.mode.value},
+        )
+
+    diagnostic_images = {
+        "artifact_filtered_candidate": repair.filtered_candidate,
+        "artifact_edge_strength": np.clip(
+            np.rint(repair.edge_strength * 255.0), 0, 255
+        ).astype(np.uint8),
+        "artifact_blending_alpha": np.clip(
+            np.rint(repair.alpha * 255.0), 0, 255
+        ).astype(np.uint8),
+    }
+    if evidence.transformed_block_mask is not None:
+        diagnostic_images["jpeg_block_boundary_mask"] = (
+            evidence.transformed_block_mask.copy()
+        )
+    return StageResult(
+        image=repair.image,
+        status=(
+            StageStatus.SUCCESS
+            if evidence.mode == EvidenceMode.QUANTIZATION_AWARE
+            else StageStatus.FALLBACK
+        ),
+        method=StageMethod.CLASSICAL,
+        runtime_ms=(perf_counter() - started) * 1000.0,
+        warnings=list(evidence.warnings),
+        diagnostics=repair.diagnostics,
+        diagnostic_images=diagnostic_images,
     )
 
 

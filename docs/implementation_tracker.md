@@ -25,7 +25,7 @@ Statuses must be changed only after the listed gate has actually passed. Missing
 | 3 | Dataset acquisition and validation | `IN PROGRESS` | Guide, manifest/transcript validation, hashing, and observed JPEG metadata extraction exist; registration and real pilot data remain |
 | 4 | Classical geometry correction | `IN PROGRESS` | Detection, custom rectification, skew fallback, and OpenCV comparisons pass synthetic tests; real pilot inspection remains |
 | 5 | Classical illumination correction | `COMPLETE` | Polarity, bounded text-scale/fixed background estimation, safe normalization, optional CLAHE, diagnostics, and fallback behavior pass tests |
-| 6 | Classical JPEG artifact repair | `IN PROGRESS` | Raw quantization severity, component-to-table resolution, source block masks, transform propagation, and explicit evidence fallback pass tests; filtering/blending remain |
+| 6 | Classical JPEG artifact repair | `COMPLETE` | Component-aware severity, transformed block masks, edge-preserving candidate filtering, bounded blending, edge protection, fixed baseline, and metadata-free fallback pass tests |
 | 7 | Classical binarization | `NOT STARTED` | Otsu, Sauvola, cleanup, and reference verification remain |
 | 8 | Pretrained model integration | `WAITING FOR INPUT` | CPU/CUDA target and verified FBCNN/DE-GAN checkpoints are unavailable |
 | 9 | Four-configuration integration | `NOT STARTED` | Depends on Phases 4-8 |
@@ -89,7 +89,7 @@ Last verified command:
 Last verified result:
 
 ```text
-67 passed in 0.84s
+74 passed in 0.87s
 ```
 
 Last measured source coverage: **85%**.
@@ -226,19 +226,22 @@ Gate evidence: The synthetic gradient background standard deviation is reduced b
 
 ### Phase 6 — Classical JPEG repair
 
-Status: `IN PROGRESS`
+Status: `COMPLETE`
 
 - [x] Resolve the luminance quantization table through JPEG component metadata.
 - [x] Extract a raw compression-severity statistic from explicitly configured natural-order DCT positions.
 - [x] Original JPEG block-mask generation.
 - [x] Block-mask transformation to canonical coordinates.
-- [ ] Edge-preserving repair and adaptive blending.
+- [x] Configured Sobel edge-strength and protection maps.
+- [x] Edge-preserving bilateral filtered candidate.
+- [x] Bounded block-local adaptive blending.
+- [x] Explicit linear-clipped severity mapping and fixed-strength baseline.
 - [x] Explicit metadata-free evidence fallback without fabricated tables or severity.
+- [x] Explicit metadata-free conservative filtering strength and fallback status.
 - [x] Identity and projective block-alignment tests.
+- [x] Dimension, alpha-bound, no-op, block-locality, and edge-protection tests.
 
-Current evidence: Pillow table ordering and component mapping are handled explicitly; a lower-quality real JPEG produces a larger raw statistic; identity and projective mask-alignment tests pass. The phase remains open because no filtering or strength mapping has been selected or implemented.
-
-Gate: Source block boundaries remain correctly aligned after geometry correction, and configured repair preserves dimensions while bounding smoothing strength.
+Gate evidence: Pillow table ordering and component mapping are handled explicitly; a lower-quality real JPEG produces a larger raw statistic; identity and projective masks remain aligned; configured repair preserves dimensions, bounds alpha, remains local to the block mask, and reduces blending at strong edges.
 
 ### Phase 7 — Classical binarization
 
@@ -326,13 +329,13 @@ Gate: Another user can set up the project, provide permitted data and checkpoint
 
 ## Next implementation increment
 
-The next dataset-independent implementation increment is the bounded filtering portion of classical JPEG repair:
+The next dataset-independent implementation increment is classical binarization:
 
-1. Implement a configured edge-strength map.
-2. Implement a configured edge-preserving filtered candidate.
-3. Implement bounded spatial blending using the transformed block mask.
-4. Require an explicit severity mapping and metadata-free strength rather than supplying guessed defaults.
-5. Test output dimensions, alpha bounds, unchanged-image behavior, and text-edge protection.
+1. Implement deterministic Otsu thresholding from scratch.
+2. Verify it against OpenCV under the same threshold convention.
+3. Implement Sauvola thresholding with integral images and explicit padding.
+4. Add conservative connected-component cleanup with fully configured limits.
+5. Test uniform images, threshold ties, small text, borders, and RGB/grayscale contracts.
 
 Final repair thresholds and blends will remain unresolved until genuine pilot JPEG metadata and development images exist. The real OCR smoke test will remain unchecked until the Tesseract executable is installed. The five-pair pilot will remain unchecked until genuine data is supplied.
 
@@ -348,3 +351,4 @@ Final repair thresholds and blends will remain unresolved until genuine pilot JP
 | 11 October 2026 | Added polarity-aware illumination correction with fixed or text-scale kernel selection, safe normalization, optional CLAHE, diagnostic images, and an explicit safety fallback | 56 tests passed; source coverage 85%; synthetic-gradient and uniform-field gates passed |
 | 11 October 2026 | Added one deterministic synthetic original/degraded document pair, transcript, usage warning, and reproducible generator | Visual inspection passed; 56 tests passed; fixture is explicitly excluded from real results |
 | 11 October 2026 | Added component-aware JPEG quantization evidence, raw severity extraction, source-grid block masks, geometry-aware mask propagation, explicit evidence fallback, and transform recording for skew fallback | 67 tests passed; source coverage 85%; identity/projective alignment and strong/weak JPEG tests passed |
+| 11 October 2026 | Added configured Sobel edge protection, bilateral candidate filtering, linear or fixed severity mapping, bounded block-local blending, metadata-free conservative fallback, and diagnostic images | 74 tests passed; source coverage 85%; dimensions, alpha bounds, locality, no-op, and edge-protection tests passed |
