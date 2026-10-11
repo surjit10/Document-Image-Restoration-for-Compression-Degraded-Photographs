@@ -26,13 +26,13 @@ Statuses must be changed only after the listed gate has actually passed. Missing
 | 4 | Classical geometry correction | `IN PROGRESS` | Detection, custom rectification, skew fallback, and OpenCV comparisons pass synthetic tests; real pilot inspection remains |
 | 5 | Classical illumination correction | `COMPLETE` | Polarity, bounded text-scale/fixed background estimation, safe normalization, optional CLAHE, diagnostics, and fallback behavior pass tests |
 | 6 | Classical JPEG artifact repair | `COMPLETE` | Component-aware severity, transformed block masks, edge-preserving candidate filtering, bounded blending, edge protection, fixed baseline, and metadata-free fallback pass tests |
-| 7 | Classical binarization | `IN PROGRESS` | Custom Otsu/Sauvola, conservative cleanup, reference comparisons, and a local real-file stage-chain smoke test pass; formal C0 runner remains |
+| 7 | Classical binarization | `COMPLETE` | Custom Otsu/Sauvola, conservative cleanup, reference comparisons, and reusable C0 fixture runs pass |
 | 8 | Pretrained model integration | `WAITING FOR INPUT` | CPU/CUDA target and verified FBCNN/DE-GAN checkpoints are unavailable |
-| 9 | Four-configuration integration | `NOT STARTED` | Depends on Phases 4-8 |
+| 9 | Four-configuration integration | `IN PROGRESS` | Reusable C0 runner, strict configuration, failure stops, diagnostics, snapshots, and two smoke runs exist; learned variants remain |
 | 10 | Development-only tuning | `WAITING FOR INPUT` | Requires completed development dataset and integrated pipeline |
 | 11 | Final comparative evaluation | `WAITING FOR INPUT` | Requires frozen configuration and held-out final dataset |
 | 12 | Ablation and error analysis | `NOT STARTED` | Requires final experiment runner and real outputs |
-| 13 | Streamlit demonstration | `NOT STARTED` | Streamlit is available, but the pipeline runner is not implemented |
+| 13 | Streamlit demonstration | `NOT STARTED` | Streamlit and the C0 runner are available; OCR and learned variants remain unavailable |
 | 14 | Report and final packaging | `NOT STARTED` | Requires measured experimental results |
 
 ## Completed work
@@ -89,7 +89,7 @@ Last verified command:
 Last verified result:
 
 ```text
-83 passed in 1.07s
+91 passed in 2.10s
 ```
 
 Last measured source coverage: **86%**.
@@ -245,7 +245,7 @@ Gate evidence: Pillow table ordering and component mapping are handled explicitl
 
 ### Phase 7 — Classical binarization
 
-Status: `IN PROGRESS`
+Status: `COMPLETE`
 
 - [x] Deterministic Otsu from scratch with uniform-image and tie handling.
 - [x] Sauvola with integral images and explicit padding from scratch.
@@ -253,11 +253,9 @@ Status: `IN PROGRESS`
 - [x] OpenCV Otsu and scikit-image Sauvola comparison tests.
 - [x] Binary value, dimension, RGB/grayscale, punctuation, and invalid-configuration tests.
 - [x] Temporary geometry-to-binarization smoke test on the local WhatsApp control pair.
-- [ ] Complete C0 run on integration fixtures.
+- [x] Complete reusable C0 runs on the tracked synthetic fixture and local WhatsApp control.
 
-Current evidence: The custom methods match their reference implementations; cleanup removes an isolated speck while preserving nearby punctuation; the temporary WhatsApp control produces a 370x898 image containing only 0 and 255. The formal reusable C0 runner is still required for the phase gate.
-
-Gate: C0 produces contract-valid binary output and evaluation records.
+Gate evidence: The custom methods match their reference implementations; cleanup removes an isolated speck while preserving nearby punctuation; the reusable runner produces contract-valid binary outputs, diagnostics, configuration snapshots, and run reports for both integration inputs.
 
 ### Phase 8 — Learned model integration
 
@@ -278,15 +276,15 @@ Gate: Both adapters reproduce verified reference inference behavior.
 
 ### Phase 9 — Configuration runner
 
-Status: `NOT STARTED`
+Status: `IN PROGRESS`
 
-- [ ] Implement C0.
+- [x] Implement C0.
 - [ ] Implement C3.
 - [ ] Implement C4.
 - [ ] Implement C34.
 - [ ] Cache identical shared-stage outputs.
-- [ ] Record explicit stage failures and fallbacks.
-- [ ] Save configuration snapshots and run metadata.
+- [x] Record explicit C0 stage failures and fallbacks.
+- [x] Save C0 configuration snapshots, intermediate images, diagnostics, and run metadata.
 
 Gate: All configurations use the intended methods and share bit-identical cached stages where required.
 
@@ -333,13 +331,13 @@ Gate: Another user can set up the project, provide permitted data and checkpoint
 
 ## Next implementation increment
 
-The next implementation increment is the reusable classical C0 runner, moved earlier to expose integration problems before learned-model work:
+The next implementation increment returns to the evaluation engine for the first OCR comparison:
 
-1. Execute geometry, illumination, artifact repair, and binarization through one runner.
-2. Validate that transmitted metadata dimensions match the actual geometry input.
-3. Stop explicitly when a required stage fails; never pass a missing image onward.
-4. Save lossless intermediate images, diagnostics, configuration snapshots, and runtimes.
-5. Run C0 on `sample_01` and the temporary WhatsApp control pair.
+1. Install and verify the Tesseract executable and `pytesseract` wrapper.
+2. Create a manually checked transcript for only the text visible in the WhatsApp control image.
+3. Run one fixed OCR configuration on the original screenshot, transmitted JPEG, artifact output, and binary output.
+4. Save predicted text, CER, WER, runtime, and undefined-metric reasons.
+5. Keep this result labeled as a digital-control smoke test, not final research evidence.
 
 Final repair thresholds and blends will remain unresolved until genuine pilot JPEG metadata and development images exist. The real OCR smoke test will remain unchecked until the Tesseract executable is installed. The five-pair pilot will remain unchecked until genuine data is supplied.
 
@@ -357,3 +355,4 @@ Final repair thresholds and blends will remain unresolved until genuine pilot JP
 | 11 October 2026 | Added component-aware JPEG quantization evidence, raw severity extraction, source-grid block masks, geometry-aware mask propagation, explicit evidence fallback, and transform recording for skew fallback | 67 tests passed; source coverage 85%; identity/projective alignment and strong/weak JPEG tests passed |
 | 11 October 2026 | Added configured Sobel edge protection, bilateral candidate filtering, linear or fixed severity mapping, bounded block-local blending, metadata-free conservative fallback, and diagnostic images | 74 tests passed; source coverage 85%; dimensions, alpha bounds, locality, no-op, and edge-protection tests passed |
 | 11 October 2026 | Added custom deterministic Otsu, integral-image Sauvola, conservative context-aware component cleanup, reference comparisons, and Stage 4 diagnostics | 83 tests passed; source coverage 86%; temporary WhatsApp control completed geometry through binarization with a contract-valid 370x898 binary output |
+| 11 October 2026 | Added reusable C0 orchestration, strict smoke-test configuration loading, metadata-dimension validation, stop-on-failure behavior, lossless intermediates, diagnostic images, snapshots, reports, CLI, and overwrite protection | 91 tests passed; source coverage 86%; tracked synthetic fixture and local WhatsApp control both completed C0 |

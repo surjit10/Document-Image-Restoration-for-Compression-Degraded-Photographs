@@ -1,0 +1,40 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from src.core.config import ConfigError
+from src.pipeline.c0_configuration import load_c0_config
+from src.stages.binarization import BinarizationMethod
+from src.stages.illumination import KernelSelectionMode
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SMOKE_CONFIG = PROJECT_ROOT / "configs" / "smoke_test_c0.yaml"
+
+
+def test_loads_every_explicit_smoke_configuration_section() -> None:
+    config = load_c0_config(SMOKE_CONFIG)
+    assert config.purpose == "smoke_test_only_not_for_research_results"
+    assert config.illumination.kernel_selection_mode == KernelSelectionMode.TEXT_SCALE
+    assert config.artifact_evidence.jpeg_block_size == 8
+    assert config.binarization.method == BinarizationMethod.SAUVOLA
+    assert config.binarization.cleanup.enabled is False
+
+
+def test_missing_runner_section_fails_without_defaults(tmp_path: Path) -> None:
+    content = yaml.safe_load(SMOKE_CONFIG.read_text(encoding="utf-8"))
+    del content["artifact_filter"]
+    path = tmp_path / "missing.yaml"
+    path.write_text(yaml.safe_dump(content), encoding="utf-8")
+    with pytest.raises(ConfigError, match="artifact_filter"):
+        load_c0_config(path)
+
+
+def test_invalid_enum_value_fails_clearly(tmp_path: Path) -> None:
+    content = yaml.safe_load(SMOKE_CONFIG.read_text(encoding="utf-8"))
+    content["binarization"]["method"] = "unknown"
+    path = tmp_path / "invalid.yaml"
+    path.write_text(yaml.safe_dump(content), encoding="utf-8")
+    with pytest.raises(ConfigError, match="binarization.method"):
+        load_c0_config(path)

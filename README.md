@@ -19,6 +19,7 @@ contains:
 - polarity-aware illumination-field estimation, safe normalization, and optional CLAHE;
 - bounded JPEG artifact repair using quantization evidence, transformed block masks, and edge protection;
 - custom Otsu and integral-image Sauvola binarization with conservative component cleanup;
+- a reusable C0 runner with strict configuration, stage traces, and lossless outputs;
 - one deterministic synthetic document pair for local smoke testing;
 - an environment diagnostic command; and
 - unit tests for the implemented foundation and classical stages.
@@ -68,6 +69,19 @@ simulated compression-degraded image, and a transcript. Recreate it with:
 
 It is a software fixture, not a genuine messaging-platform pair, and must not
 be included in reported experimental results.
+
+Run the complete classical C0 smoke test with:
+
+```bash
+.venv/bin/python scripts/03_run_c0.py \
+  --document-id SAMPLE_01 \
+  --input data/fixtures/sample_01/transmitted.jpg \
+  --config configs/smoke_test_c0.yaml \
+  --output-dir outputs/runs/smoke_sample_01
+```
+
+`configs/smoke_test_c0.yaml` is explicitly labeled as smoke-test-only. Its
+values are not frozen research parameters.
 
 ## Next required human decision
 
