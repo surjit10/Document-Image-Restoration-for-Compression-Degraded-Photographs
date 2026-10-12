@@ -24,6 +24,9 @@ def recovery_fraction(
     The calculation is ``(baseline - result) / (baseline - ceiling)``. Values
     below zero and above one are retained because they are meaningful observed
     outcomes. A zero denominator is returned as an explicit undefined result.
+    A negative denominator, where the transmitted baseline is better than the
+    original reference, has no standard recovery interpretation and is also
+    returned as undefined with its own reason.
     """
 
     values = (ceiling_error, baseline_error, result_error)
@@ -35,6 +38,8 @@ def recovery_fraction(
     denominator = baseline_error - ceiling_error
     if abs(denominator) <= zero_tolerance:
         return RecoveryResult(value=None, status="undefined_no_baseline_gap")
+    if denominator < 0:
+        return RecoveryResult(value=None, status="undefined_nonpositive_reference_gap")
     return RecoveryResult(
         value=(baseline_error - result_error) / denominator,
         status="defined",

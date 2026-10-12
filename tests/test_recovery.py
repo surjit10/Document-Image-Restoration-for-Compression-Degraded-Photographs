@@ -44,3 +44,13 @@ def test_invalid_error_rate_is_rejected() -> None:
             baseline_error=0.2,
             result_error=0.1,
         )
+
+
+def test_baseline_better_than_original_is_undefined() -> None:
+    result = recovery_fraction(
+        ceiling_error=0.30,
+        baseline_error=0.10,
+        result_error=0.05,
+    )
+    assert result.value is None
+    assert result.status == "undefined_nonpositive_reference_gap"
