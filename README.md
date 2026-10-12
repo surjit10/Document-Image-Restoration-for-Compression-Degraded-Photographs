@@ -39,43 +39,35 @@ Later phases remain unavailable until their real inputs and decisions exist.
 ## Environment setup
 
 ```bash
-python3 -m venv --system-site-packages .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/00_environment_check.py
-.venv/bin/python -m pytest
+# 1. Create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+
+# 2. Install dependencies (all components: classical, OCR, learned models, Streamlit)
+pip install -e ".[classical,ocr,app,learned]"
+
+# 3. System OCR dependency (Tesseract)
+# On Ubuntu/Debian:
+# sudo apt install tesseract-ocr tesseract-ocr-eng
+# Or verify with:
+python scripts/00_environment_check.py
+
+# 4. Download and verify pretrained model weights (FBCNN & DE-GAN)
+python scripts/download_models.py
+
+# 5. Run tests to confirm full installation
+pytest -q
 ```
 
-The current environment reuses compatible scientific packages already
-installed on this machine and keeps project-specific additions in `.venv`.
-Run `scripts/00_environment_check.py --all` to see dependencies that remain for
-future phases.
-
-Requirements are phase-specific so an unfinished phase does not pull large or
-hardware-specific packages into the environment:
-
-- `requirements.txt`: current foundation and test tools;
+Requirements can also be installed modularly:
+- `requirements.txt`: foundation and test tools;
 - `requirements-classical.txt`: OpenCV and scikit-image;
-- `requirements-ocr.txt`: the Python Tesseract wrapper;
+- `requirements-ocr.txt`: Python Tesseract wrapper;
 - `requirements-app.txt`: Streamlit; and
 - `requirements-learned.txt`: CPU PyTorch, torchvision, and TensorFlow.
 
-PyTorch is separate because its correct wheel depends on whether the target
-machine will use CPU or a particular CUDA build. Record that hardware decision
-before installing the learned-model requirements.
-
-The current learned-model configuration is intentionally labeled as an
-integration smoke test. Checkpoint files are ignored by Git; their official
-sources, commits, licenses, filenames, and SHA-256 digests are recorded in
-`models/PROVENANCE.md`.
-
-Tesseract is a system program as well as a Python dependency. The environment
-check reports whether its executable is available.
-
-On the current development machine, Tesseract 5.3.4 and English language data
-are installed under the ignored `.local-tools/` directory because system-wide
-installation requires administrator access. This local runtime is not committed;
-other machines must install Tesseract or explicitly configure an equivalent path.
+Model checkpoint binaries are ignored by Git due to their size (>100MB). Run `python scripts/download_models.py` to automatically fetch and verify them, or refer to `models/PROVENANCE.md` for manual source links and SHA-256 digests.
 
 ## Synthetic smoke-test sample
 
