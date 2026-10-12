@@ -9,6 +9,7 @@ from typing import Any
 from PIL import Image, UnidentifiedImageError
 from PIL.JpegImagePlugin import get_sampling
 
+from src.core.image_io import read_exif_orientation
 from src.utils.hashing import sha256_file
 
 
@@ -30,6 +31,8 @@ class ImageMetadata:
     jpeg_quantization_tables: dict[str, list[int]] | None
     jpeg_component_layers: list[list[int]] | None
     pillow_sampling_code: int | None
+    # Width and height above are in stored layout; this tag makes them upright.
+    exif_orientation: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -76,6 +79,7 @@ def extract_image_metadata(path: str | Path) -> ImageMetadata:
                 jpeg_quantization_tables=quantization,
                 jpeg_component_layers=component_layers,
                 pillow_sampling_code=sampling_code,
+                exif_orientation=read_exif_orientation(image),
             )
     except (OSError, UnidentifiedImageError) as exc:
         raise MetadataError(f"could not read image metadata for {image_path}: {exc}") from exc

@@ -351,3 +351,32 @@ def test_filter_configuration_rejects_implicit_invalid_values() -> None:
             maximum_blend_strength=0.8,
             metadata_free_strength=0.1,
         )
+
+
+def _oriented_jpeg(path: Path, orientation: int) -> ImageMetadata:
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    stored = np.random.default_rng(0).integers(0, 255, (12, 20, 3), dtype=np.uint8)
+    Image.fromarray(stored).save(path, format="JPEG", quality=50, exif=exif)
+    metadata = extract_image_metadata(path)
+    assert metadata.exif_orientation == orientation
+    return metadata
+
+
+def test_block_mask_follows_exif_orientation_of_stored_grid(tmp_path: Path) -> None:
+    metadata = _oriented_jpeg(tmp_path / "rotated_180.jpg", 3)
+    evidence = prepare_artifact_evidence(metadata, np.eye(3), (12, 20), _config(radius=0))
+    assert evidence.mode == EvidenceMode.QUANTIZATION_AWARE
+    mask = evidence.transformed_block_mask
+    assert mask is not None
+    # Stored boundaries at x=8,16 and y=8 land at x=11,3 and y=3 after 180 degrees.
+    assert set(np.flatnonzero(mask.all(axis=0))) == {3, 11}
+    assert set(np.flatnonzero(mask.all(axis=1))) == {3}
+
+
+def test_block_mask_is_transposed_for_quarter_turn_orientation(tmp_path: Path) -> None:
+    metadata = _oriented_jpeg(tmp_path / "rotated_90.jpg", 6)
+    evidence = prepare_artifact_evidence(metadata, np.eye(3), (20, 12), _config(radius=0))
+    assert evidence.transformed_block_mask is not None
+    assert evidence.transformed_block_mask.shape == (20, 12)
+    assert evidence.diagnostics["exif_orientation"] == 6

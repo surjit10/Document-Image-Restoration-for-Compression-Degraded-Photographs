@@ -1,7 +1,10 @@
-"""Metadata evidence and coordinate masks for classical JPEG repair.
+"""Classical JPEG artifact repair driven by observed compression evidence.
 
-This module deliberately stops before filtering and adaptive blending. Those
-parameters require development data and must not be guessed from file headers.
+Quantization tables and the source block grid are read from the transmitted
+file and warped into canonical coordinates. An edge-preserving candidate is
+then blended in with bounded, block-local, edge-protected strength. Filtering
+and severity-mapping parameters require development data and are never
+guessed from file headers.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import cv2
 import numpy as np
 
 from src.core.contracts import StageMethod, StageResult, StageStatus
+from src.core.image_io import orient_array
 from src.core.validation import validate_image_array
 from src.dataset.jpeg_parser import ImageMetadata
 
@@ -337,6 +341,8 @@ def prepare_artifact_evidence(
             block_size=config.jpeg_block_size,
             boundary_width=config.source_boundary_width,
         )
+        # The block grid lives in stored layout; decoded input is upright.
+        source_mask = orient_array(source_mask, metadata.exif_orientation)
         transformed_mask = transform_block_mask(
             source_mask,
             source_to_canonical,
@@ -359,6 +365,7 @@ def prepare_artifact_evidence(
             "raw_quantization_severity": severity,
             "severity_mapping_applied": False,
             "pillow_sampling_code": metadata.pillow_sampling_code,
+            "exif_orientation": metadata.exif_orientation,
             "jpeg_block_size": config.jpeg_block_size,
             "source_boundary_width": config.source_boundary_width,
             "destination_neighborhood_radius": config.destination_neighborhood_radius,
