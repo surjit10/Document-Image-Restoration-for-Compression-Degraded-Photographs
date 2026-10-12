@@ -32,6 +32,11 @@ decisions:
   tesseract_page_segmentation_mode:
     value: null
     status: selected_on_development_data
+  learned_inference_target:
+    value: cpu
+    status: decided
+    decided_on: "2026-10-12"
+    rationale: "Inference only on Apple M4 (no CUDA); CPU keeps results reproducible across machines. MPS is not used for reported results."
   fbcnn_checkpoint:
     value: null
     status: unverified

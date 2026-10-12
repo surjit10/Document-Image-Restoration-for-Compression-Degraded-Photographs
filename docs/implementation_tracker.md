@@ -2,7 +2,7 @@
 
 Project: Classical vs. Learned: A Stage-wise Comparison of Document Image Restoration for Compression-Degraded Photographs
 
-Last updated: 11 October 2026
+Last updated: 12 October 2026
 
 ## Status meanings
 
@@ -21,18 +21,18 @@ Statuses must be changed only after the listed gate has actually passed. Missing
 | ---: | --- | --- | --- |
 | 0 | Requirements and feasibility lock | `WAITING FOR INPUT` | Proposal and blueprint reviewed; platform, devices, dataset size, OCR settings, hardware, and checkpoints remain unresolved |
 | 1 | Repository and foundation | `COMPLETE` | Folder structure, packaging, `.venv`, configuration loader, image contracts, image I/O, utilities, environment check, and tests exist |
-| 2 | Evaluation engine | `IN PROGRESS` | Metrics, result schema, and explicitly configured OCR wrapper are tested; real Tesseract installation and smoke test remain |
-| 3 | Dataset acquisition and validation | `IN PROGRESS` | Guide, manifest/transcript validation, hashing, and observed JPEG metadata extraction exist; registration and real pilot data remain |
+| 2 | Evaluation engine | `IN PROGRESS` | Metrics, per-document scoring, reference comparison, aggregation, paired bootstrap, strict OCR config loader, and OCR baseline command are tested; Tesseract installation, OCR decisions, and a real smoke test remain |
+| 3 | Dataset acquisition and validation | `IN PROGRESS` | Manifest, pair, transcript, and leakage validation; channel comparison; feature-verified registration; and grouped split generation exist; registration thresholds, split decisions, and real pilot data remain |
 | 4 | Classical geometry correction | `IN PROGRESS` | Detection, custom rectification, skew fallback, and OpenCV comparisons pass synthetic tests; real pilot inspection remains |
 | 5 | Classical illumination correction | `COMPLETE` | Polarity, bounded text-scale/fixed background estimation, safe normalization, optional CLAHE, diagnostics, and fallback behavior pass tests |
 | 6 | Classical JPEG artifact repair | `COMPLETE` | Component-aware severity, transformed block masks, edge-preserving candidate filtering, bounded blending, edge protection, fixed baseline, and metadata-free fallback pass tests |
 | 7 | Classical binarization | `COMPLETE` | Custom Otsu/Sauvola, conservative cleanup, reference comparisons, and reusable C0 fixture runs pass |
 | 8 | Pretrained model integration | `WAITING FOR INPUT` | CPU/CUDA target and verified FBCNN/DE-GAN checkpoints are unavailable |
-| 9 | Four-configuration integration | `IN PROGRESS` | Reusable C0 runner, strict configuration, failure stops, diagnostics, snapshots, and two smoke runs exist; learned variants remain |
+| 9 | Four-configuration integration | `IN PROGRESS` | One runner selects every C0/C3/C4/C34 and A1-A4 stage, caches shared stages by content and configuration, and fails learned stages explicitly without substitution; verified learned adapters remain |
 | 10 | Development-only tuning | `WAITING FOR INPUT` | Requires completed development dataset and integrated pipeline |
 | 11 | Final comparative evaluation | `WAITING FOR INPUT` | Requires frozen configuration and held-out final dataset |
-| 12 | Ablation and error analysis | `NOT STARTED` | Requires final experiment runner and real outputs |
-| 13 | Streamlit demonstration | `NOT STARTED` | Streamlit and the C0 runner are available; OCR and learned variants remain unavailable |
+| 12 | Ablation and error analysis | `IN PROGRESS` | A1-A4 ablations, experiment runner, per-document traces, stage contrasts, interaction term, comparison table, and masked PSNR/SSIM exist; real outputs remain |
+| 13 | Streamlit demonstration | `IN PROGRESS` | App with upload validation, variant selection, stage display, runtimes, warnings, downloads, and optional ground-truth scoring exists; OCR and learned stages activate once configured |
 | 14 | Report and final packaging | `NOT STARTED` | Requires measured experimental results |
 
 ## Completed work
@@ -89,10 +89,10 @@ Last verified command:
 Last verified result:
 
 ```text
-91 passed in 2.10s
+167 passed in 4.44s
 ```
 
-Last measured source coverage: **86%**.
+Last measured source coverage: **90%**.
 
 Foundation environment check: **passed**.
 
@@ -120,7 +120,10 @@ No value in this table may be silently guessed.
 | Split random seed | `null` | Split generation |
 | Tesseract language | `null` | OCR evaluation |
 | Tesseract page-segmentation mode | `null` | Frozen OCR configuration |
-| Learned inference target, CPU or CUDA | `null` | PyTorch installation |
+| Learned inference target, CPU or CUDA | `cpu` (decided 12 October 2026) | PyTorch installation |
+| Pair-validation aspect-ratio tolerance | `null` | Pilot pair validation |
+| Registration detector, model, and thresholds (`configs/registration.yaml`) | `null` | Pair registration |
+| Per-category development counts | `null` | Split generation |
 | FBCNN checkpoint path and hash | `null` | Learned Stage 3 verification |
 | DE-GAN checkpoint path and hash | `null` | Learned Stage 4 verification |
 
@@ -136,7 +139,7 @@ Status: `WAITING FOR INPUT`
 - [ ] Choose the primary messaging platform.
 - [ ] Record capture and receiving devices.
 - [ ] Choose an 80-100 document target.
-- [ ] Choose the CPU/CUDA deployment target.
+- [x] Choose the CPU/CUDA deployment target (CPU).
 - [ ] Verify model source, license, checkpoint availability, and hashes.
 
 Gate: All external dependencies and human decisions needed for collection and model verification are recorded.
@@ -170,6 +173,12 @@ Status: `IN PROGRESS`
 - [x] Tesseract OCR wrapper with explicit configuration.
 - [ ] OCR dependency and executable verification.
 - [x] OCR wrapper tests with a controlled command runner.
+- [x] Strict OCR configuration loader that fails while values are unresolved.
+- [x] Per-document text and image scoring with one normalization policy.
+- [x] Reference comparison: recovery, absolute CER change, and relative CER reduction with undefined reasons.
+- [x] Undefined recovery for a nonpositive reference gap.
+- [x] Macro/micro/median/IQR aggregation, change classification, recovery exclusion counts, and seeded paired bootstrap by document or source group.
+- [x] Original-reference and transmission-baseline OCR command (`scripts/06_ocr_baselines.py`).
 - [ ] One real OCR smoke test.
 
 Gate: Every metric and OCR operation passes tests, including undefined edge cases and one real Tesseract invocation.
@@ -185,9 +194,11 @@ Status: `IN PROGRESS`
 - [x] Transcript validation.
 - [x] SHA-256 extraction in metadata records.
 - [x] JPEG metadata extraction.
-- [ ] Pair validation.
-- [ ] Registration and overlap-mask generation.
-- [ ] Document-level split generation.
+- [x] Pair validation: files, decoding, extension/format, recorded hashes, byte identity, EXIF-aware aspect ratio, transcript.
+- [x] Observed channel comparison: size, resolution, quantization, chroma sampling, EXIF, and ICC changes.
+- [x] Registration and overlap-mask generation with explicit thresholds (`scripts/04_register_pairs.py`).
+- [x] Document-level grouped stratified split generation and leakage check (`scripts/05_build_splits.py`).
+- [ ] Registration thresholds selected on genuine pilot pairs.
 - [ ] Five genuine pilot pairs.
 - [ ] Verified pilot transcripts.
 
@@ -261,7 +272,7 @@ Gate evidence: The custom methods match their reference implementations; cleanup
 
 Status: `WAITING FOR INPUT`
 
-- [ ] Choose CPU or CUDA PyTorch installation.
+- [x] Choose CPU or CUDA PyTorch installation: CPU on Apple M4; PyTorch 2.10.0 and torchvision 0.25.0 installed in `.venv`.
 - [ ] Acquire FBCNN source and checkpoint.
 - [ ] Record FBCNN commit, license, filename, and SHA-256.
 - [ ] Verify original FBCNN inference.
@@ -279,10 +290,10 @@ Gate: Both adapters reproduce verified reference inference behavior.
 Status: `IN PROGRESS`
 
 - [x] Implement C0.
-- [ ] Implement C3.
-- [ ] Implement C4.
-- [ ] Implement C34.
-- [ ] Cache identical shared-stage outputs.
+- [x] One runner with selectable Stage 3/Stage 4 strategies for C3, C4, and C34 (`src/pipeline/runner.py`).
+- [x] Learned stages fail explicitly with a recorded reason or traceback; no method is substituted under a learned label.
+- [ ] Connect verified FBCNN and DE-GAN adapters (Phase 8).
+- [x] Cache identical shared-stage outputs under keys chained from input hash, stage configuration, adapter identity, and upstream keys.
 - [x] Record explicit C0 stage failures and fallbacks.
 - [x] Save C0 configuration snapshots, intermediate images, diagnostics, and run metadata.
 
@@ -296,23 +307,29 @@ Status: `WAITING FOR INPUT`
 - [ ] Freeze configuration and hashes.
 - [ ] Run final held-out evaluation.
 - [ ] Calculate category metrics and paired confidence intervals.
-- [ ] Run classical-stage ablations.
-- [ ] Produce failure-case traces.
+- [x] Experiment runner over manifest records with split filtering, per-document failure isolation, run records, and OCR scoring (`scripts/07_run_experiment.py`).
+- [x] Classical-stage ablations A1-A4 with pass-through removal and coordinate-correct block masks.
+- [x] Stage-wise contrasts with grouped paired bootstrap intervals, learned-stage interaction term, and explicit-unavailable comparison table.
+- [x] Masked PSNR/SSIM, unavailable without verified alignment.
+- [ ] Run classical-stage ablations on real data.
+- [ ] Produce failure-case traces from real runs.
 - [ ] Generate tables and figures from real run records.
 
 Gate: Every reported value is traceable to an input, configuration, and saved run record.
 
 ### Phase 13 — Demonstration application
 
-Status: `NOT STARTED`
+Status: `IN PROGRESS`
 
-- [ ] Upload validation.
-- [ ] C0/C3/C4/C34 selection.
-- [ ] Stage-by-stage image display.
-- [ ] OCR comparison.
-- [ ] Runtime and warning display.
-- [ ] Output downloads.
-- [ ] Optional ground-truth scoring.
+- [x] Upload validation.
+- [x] C0/C3/C4/C34 and A1-A4 selection.
+- [x] Stage-by-stage image display.
+- [x] OCR comparison (activates once `configs/ocr.yaml` and Tesseract are available).
+- [x] Runtime and warning display.
+- [x] Output downloads.
+- [x] Optional ground-truth scoring.
+- [ ] Verify OCR comparison with a real Tesseract installation.
+- [ ] Preloaded example gallery of redistributable images.
 
 Gate: The application calls the same runner as experiments and reproduces its outputs.
 
@@ -356,3 +373,7 @@ Final repair thresholds and blends will remain unresolved until genuine pilot JP
 | 11 October 2026 | Added configured Sobel edge protection, bilateral candidate filtering, linear or fixed severity mapping, bounded block-local blending, metadata-free conservative fallback, and diagnostic images | 74 tests passed; source coverage 85%; dimensions, alpha bounds, locality, no-op, and edge-protection tests passed |
 | 11 October 2026 | Added custom deterministic Otsu, integral-image Sauvola, conservative context-aware component cleanup, reference comparisons, and Stage 4 diagnostics | 83 tests passed; source coverage 86%; temporary WhatsApp control completed geometry through binarization with a contract-valid 370x898 binary output |
 | 11 October 2026 | Added reusable C0 orchestration, strict smoke-test configuration loading, metadata-dimension validation, stop-on-failure behavior, lossless intermediates, diagnostic images, snapshots, reports, CLI, and overwrite protection | 91 tests passed; source coverage 86%; tracked synthetic fixture and local WhatsApp control both completed C0 |
+| 12 October 2026 | Added pair validation, observed channel comparison, feature-verified pair registration with overlap masks, grouped stratified splits with leakage checks, strict OCR configuration loading, per-document scoring and reference comparison, aggregation and paired bootstrap statistics, scripts 04-06, and undefined recovery for a nonpositive reference gap | 131 tests passed; source coverage 88%; all new scripts smoke-tested on a temporary fixture manifest; registration and OCR commands fail clearly while their configurations are unresolved |
+| 12 October 2026 | Applied EXIF orientation when loading images; recorded orientation in image metadata; made the C0 metadata-dimension check, JPEG block-grid mask, channel comparison, and pair validation orientation-aware; corrected the stale artifact-repair module description | 143 tests passed; source coverage 88%; all eight orientations match Pillow, rotated block grids land on the expected upright rows/columns, and an EXIF-rotated fixture completes C0 with quantization-aware repair |
+| 12 October 2026 | Generalized the C0 runner into one variant runner for C0/C3/C4/C34 and ablations A1-A4 with content-keyed shared-stage caching and explicit learned-stage failure; added masked PSNR/SSIM, stage contrasts, interaction term, comparison table, manifest experiment runner (`scripts/07_run_experiment.py`), and the Streamlit demo with testable support code | 167 tests passed; source coverage 90%; shared stages verified identical across variants; synthetic upright, perspective, and shadow documents complete C0 while a blank page fails explicitly; app boots headless and renders under Streamlit AppTest |
+| 12 October 2026 | Recorded CPU as the learned inference target and installed PyTorch 2.10.0 and torchvision 0.25.0 | Import check passed; FBCNN and DE-GAN sources and checkpoints are not yet acquired |

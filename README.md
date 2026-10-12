@@ -15,11 +15,17 @@ contains:
 - RGB image loading and lossless PNG output;
 - explicit text normalization, CER, WER, and recovery metrics;
 - manifest/transcript validation and observed JPEG metadata extraction;
+- file-level pair validation and observed original-to-transmitted channel comparison;
+- feature-verified pair registration with overlap masks and aligned images;
+- grouped, stratified development/final-test splits with leakage checks;
+- per-document OCR scoring, reference comparison, aggregation, and paired bootstrap intervals;
 - normalized DLT homography, inverse bilinear warping, page detection, and skew fallback;
 - polarity-aware illumination-field estimation, safe normalization, and optional CLAHE;
 - bounded JPEG artifact repair using quantization evidence, transformed block masks, and edge protection;
 - custom Otsu and integral-image Sauvola binarization with conservative component cleanup;
-- a reusable C0 runner with strict configuration, stage traces, and lossless outputs;
+- one variant runner for C0/C3/C4/C34 and ablations A1-A4 with shared-stage caching;
+- a manifest experiment runner with stage contrasts, interaction term, comparison table, and masked PSNR/SSIM;
+- a Streamlit demonstration app;
 - one deterministic synthetic document pair for local smoke testing;
 - an environment diagnostic command; and
 - unit tests for the implemented foundation and classical stages.
@@ -82,6 +88,46 @@ Run the complete classical C0 smoke test with:
 
 `configs/smoke_test_c0.yaml` is explicitly labeled as smoke-test-only. Its
 values are not frozen research parameters.
+
+## Dataset commands
+
+Once pairs are listed in `data/manifests/documents.csv`:
+
+```bash
+# Manifest, split leakage, and file-level pair checks
+.venv/bin/python scripts/01_validate_dataset.py --check-files --aspect-ratio-tolerance <recorded value>
+
+# Observed metadata and channel changes per document
+.venv/bin/python scripts/02_extract_metadata.py
+
+# Registration (requires configs/registration.yaml to be resolved)
+.venv/bin/python scripts/04_register_pairs.py
+
+# Grouped split (seed and every category's development count are required)
+.venv/bin/python scripts/05_build_splits.py --seed <recorded seed> \
+  --development-count clean_laser_print=<n> --development-count small_print=<n> ...
+
+# Original-reference and transmission-baseline OCR (requires configs/ocr.yaml and Tesseract)
+.venv/bin/python scripts/06_ocr_baselines.py
+
+# Variants and ablations; add --ocr-config configs/ocr.yaml for CER/WER
+.venv/bin/python scripts/07_run_experiment.py --config <pipeline config> \
+  --variants C0 C3 C4 C34 A1 A2 A3 A4 --split development --output-dir outputs/runs/<name>
+```
+
+Learned variants (C3, C4, C34) are recorded as explicit failures until verified
+FBCNN/DE-GAN adapters are connected; no classical method is substituted.
+
+## Demonstration app
+
+```bash
+.venv/bin/python -m streamlit run app/streamlit_app.py
+```
+
+Commands whose configuration is still `null` stop with an explicit
+"unresolved" error instead of using a default.
+`configs/smoke_test_registration.yaml` is smoke-test-only, like the C0 smoke
+configuration.
 
 ## Next required human decision
 

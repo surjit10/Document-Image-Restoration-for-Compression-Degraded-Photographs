@@ -1,3 +1,4 @@
-# Install only after choosing CPU or CUDA for the target machine. Installing
-# generic PyPI torch on Linux may pull a multi-gigabyte CUDA runtime.
+# Decided target: CPU (see project_decisions.yaml). On macOS arm64 the default
+# PyPI wheels are CPU builds. Installing generic PyPI torch on Linux may pull a
+# multi-gigabyte CUDA runtime; use the CPU index there instead.
 -e .[learned]
