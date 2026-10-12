@@ -11,8 +11,10 @@ from src.dataset.manifest import load_manifest_records
 from src.evaluation.experiments import BootstrapSettings, run_experiment
 from src.evaluation.ocr import OcrError, resolve_tesseract_executable
 from src.evaluation.ocr_config import load_ocr_settings
+from src.models.checkpoints import ModelLoadError
+from src.models.learned_config import load_learned_stages
 from src.pipeline.c0_configuration import load_c0_config
-from src.pipeline.runner import STANDARD_VARIANTS
+from src.pipeline.runner import STANDARD_VARIANTS, StageChoice
 
 
 def parse_args() -> argparse.Namespace:
@@ -30,6 +32,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--base-dir", type=Path, default=Path("."))
     parser.add_argument("--ocr-config", type=Path, help="score outputs with this OCR configuration")
+    parser.add_argument(
+        "--models-config", type=Path,
+        help="learned-model configuration; required when C3, C4, or C34 is requested",
+    )
     parser.add_argument("--bootstrap-resamples", type=int)
     parser.add_argument("--bootstrap-confidence", type=float)
     parser.add_argument("--bootstrap-seed", type=int)
@@ -49,11 +55,32 @@ def main() -> int:
     try:
         config = load_c0_config(args.config)
         records = load_manifest_records(args.manifest)
+        variants = [STANDARD_VARIANTS[name] for name in args.variants]
+        needs_artifact_model = any(
+            variant.artifact_repair == StageChoice.LEARNED for variant in variants
+        )
+        needs_binarization_model = any(
+            variant.binarization == StageChoice.LEARNED for variant in variants
+        )
+        if (needs_artifact_model or needs_binarization_model) and args.models_config is None:
+            raise ConfigError(
+                "--models-config is required for requested learned variants"
+            )
+        learned = (
+            load_learned_stages(
+                args.models_config,
+                base_dir=args.base_dir,
+                artifact_repair=needs_artifact_model,
+                binarization=needs_binarization_model,
+            )
+            if args.models_config is not None
+            else None
+        )
         ocr = None
         if args.ocr_config is not None:
             ocr = load_ocr_settings(args.ocr_config)
             resolve_tesseract_executable(ocr.tesseract.executable)
-    except (ConfigError, OcrError, ValueError) as exc:
+    except (ConfigError, ModelLoadError, OcrError, ValueError) as exc:
         print(f"ERROR: {exc}")
         return 1
     if args.split:
@@ -62,13 +89,14 @@ def main() -> int:
     summary = run_experiment(
         records,
         config,
-        [STANDARD_VARIANTS[name] for name in args.variants],
+        variants,
         args.output_dir,
         base_dir=args.base_dir,
         ocr=ocr,
         bootstrap=(
             BootstrapSettings(*bootstrap_values) if args.bootstrap_resamples is not None else None
         ),
+        learned=learned,
     )
     print(f"Configuration purpose: {summary['configuration_purpose']}")
     print(f"Documents: {summary['document_count']}; document errors: {len(summary['document_errors'])}")

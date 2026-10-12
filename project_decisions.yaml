@@ -36,11 +36,13 @@ decisions:
     value: cpu
     status: decided
     decided_on: "2026-10-12"
-    rationale: "Inference only on Apple M4 (no CUDA); CPU keeps results reproducible across machines. MPS is not used for reported results."
+    rationale: "Reported inference uses CPU for reproducibility; the current workspace is Linux x86_64 and uses CPU-only PyTorch wheels."
   fbcnn_checkpoint:
-    value: null
-    status: unverified
+    value: models/checkpoints/fbcnn/fbcnn_color.pth
+    sha256: 8b0e4ef23d59cf7ac934a342cb31a17619e4fa4a0b3374a9d78c5174312387e8
+    status: adapter_checkpoint_load_and_cpu_pilot_inference_verified
   degan_checkpoint:
-    value: null
-    status: unverified
+    value: models/checkpoints/degan/binarization_generator_weights.h5
+    sha256: e3068c8ac7034f52411d47f08e9bb32e1de1b51d4d54e052951cce0d8bf66342
+    status: tensorflow_2_20_strict_load_and_cpu_pilot_inference_verified
 

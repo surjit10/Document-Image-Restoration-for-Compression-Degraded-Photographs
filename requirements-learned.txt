@@ -1,4 +1,7 @@
 # Decided target: CPU (see project_decisions.yaml). On macOS arm64 the default
 # PyPI wheels are CPU builds. Installing generic PyPI torch on Linux may pull a
 # multi-gigabyte CUDA runtime; use the CPU index there instead.
+# TensorFlow 2.20 supports this project's Python 3.12 runtime and can read the
+# legacy HDF5 format used by DE-GAN. NumPy remains below 2 for compatibility
+# with the current OpenCV/scientific stack.
 -e .[learned]

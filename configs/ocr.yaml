@@ -1,7 +1,10 @@
 schema_version: 1
+purpose: research_evaluation_unresolved
 engine: tesseract
 executable: null
+tessdata_directory: null
 language: null
+engine_mode: null
 page_segmentation_mode: null
 text_normalization:
   unicode_form: NFC

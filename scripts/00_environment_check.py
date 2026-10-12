@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+from pathlib import Path
 import platform
 import shutil
 import sys
@@ -20,6 +21,7 @@ MODULES = {
     "pytesseract": ("ocr", "OCR wrapper"),
     "torch": ("learned", "learned models"),
     "torchvision": ("learned", "learned models"),
+    "tensorflow": ("learned", "DE-GAN compatibility runtime"),
     "streamlit": ("app", "demo application"),
 }
 
@@ -56,7 +58,24 @@ def main() -> int:
             print(f"[missing]   {module_name}: {type(exc).__name__}: {exc} ({purpose})")
 
     if "ocr" in selected_phases:
+        project_root = Path(__file__).resolve().parents[1]
+        local_tesseract = (
+            project_root / ".local-tools" / "tesseract" / "usr" / "bin" / "tesseract"
+        )
+        local_eng = (
+            project_root
+            / ".local-tools"
+            / "tesseract"
+            / "usr"
+            / "share"
+            / "tesseract-ocr"
+            / "5"
+            / "tessdata"
+            / "eng.traineddata"
+        )
         tesseract = shutil.which("tesseract")
+        if tesseract is None and local_tesseract.is_file() and local_eng.is_file():
+            tesseract = str(local_tesseract)
         if tesseract:
             print(f"[available] tesseract executable: {tesseract}")
         else:

@@ -24,8 +24,10 @@ dev = [
     "pytest-cov>=5",
 ]
 learned = [
+    "numpy>=1.26,<2",
     "torch>=2.2",
     "torchvision>=0.17",
+    "tensorflow-cpu>=2.20,<2.21; platform_system == 'Linux' and platform_machine == 'x86_64'",
 ]
 ocr = ["pytesseract>=0.3.10"]
 

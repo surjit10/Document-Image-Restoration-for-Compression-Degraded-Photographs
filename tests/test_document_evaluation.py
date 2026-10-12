@@ -100,3 +100,25 @@ def test_resolved_ocr_configuration_loads(tmp_path: Path) -> None:
     )
     with pytest.raises(ConfigError, match="between 0 and 13"):
         load_ocr_settings(path)
+
+
+def test_ocr_loader_resolves_optional_runtime_paths_relative_to_config(
+    tmp_path: Path,
+) -> None:
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    config_dir = tmp_path / "configs"
+    config_dir.mkdir()
+    path = config_dir / "ocr.yaml"
+    path.write_text(
+        "schema_version: 1\nengine: tesseract\nexecutable: ../tools/tesseract\n"
+        "tessdata_directory: ../tools/tessdata\nlanguage: eng\nengine_mode: 1\n"
+        "page_segmentation_mode: 3\ntext_normalization:\n  unicode_form: NFC\n"
+        "  preserve_case: true\n  preserve_meaningful_punctuation: true\n"
+        "  collapse_whitespace: true\n  strip_outer_whitespace: true\n",
+        encoding="utf-8",
+    )
+    settings = load_ocr_settings(path)
+    assert settings.tesseract.engine_mode == 1
+    assert settings.tesseract.executable == str((tools / "tesseract").resolve())
+    assert settings.tesseract.tessdata_directory == str((tools / "tessdata").resolve())

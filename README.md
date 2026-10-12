@@ -26,9 +26,12 @@ contains:
 - one variant runner for C0/C3/C4/C34 and ablations A1-A4 with shared-stage caching;
 - a manifest experiment runner with stage contrasts, interaction term, comparison table, and masked PSNR/SSIM;
 - a Streamlit demonstration app;
+- a reusable C0 runner with strict configuration, stage traces, and lossless outputs;
+- a fixed-configuration Tesseract comparison runner with CER, WER, recovery, runtime, and explicit failure records;
 - one deterministic synthetic document pair for local smoke testing;
 - an environment diagnostic command; and
-- unit tests for the implemented foundation and classical stages.
+- verified CPU adapters for the official FBCNN and DE-GAN checkpoints; and
+- unit tests for the implemented foundation, classical, and learned-stage integration.
 
 No dataset, model checkpoint, experimental metric, or result is fabricated.
 Later phases remain unavailable until their real inputs and decisions exist.
@@ -55,14 +58,24 @@ hardware-specific packages into the environment:
 - `requirements-classical.txt`: OpenCV and scikit-image;
 - `requirements-ocr.txt`: the Python Tesseract wrapper;
 - `requirements-app.txt`: Streamlit; and
-- `requirements-learned.txt`: PyTorch and torchvision.
+- `requirements-learned.txt`: CPU PyTorch, torchvision, and TensorFlow.
 
 PyTorch is separate because its correct wheel depends on whether the target
 machine will use CPU or a particular CUDA build. Record that hardware decision
 before installing the learned-model requirements.
 
+The current learned-model configuration is intentionally labeled as an
+integration smoke test. Checkpoint files are ignored by Git; their official
+sources, commits, licenses, filenames, and SHA-256 digests are recorded in
+`models/PROVENANCE.md`.
+
 Tesseract is a system program as well as a Python dependency. The environment
 check reports whether its executable is available.
+
+On the current development machine, Tesseract 5.3.4 and English language data
+are installed under the ignored `.local-tools/` directory because system-wide
+installation requires administrator access. This local runtime is not committed;
+other machines must install Tesseract or explicitly configure an equivalent path.
 
 ## Synthetic smoke-test sample
 
@@ -112,11 +125,13 @@ Once pairs are listed in `data/manifests/documents.csv`:
 
 # Variants and ablations; add --ocr-config configs/ocr.yaml for CER/WER
 .venv/bin/python scripts/07_run_experiment.py --config <pipeline config> \
-  --variants C0 C3 C4 C34 A1 A2 A3 A4 --split development --output-dir outputs/runs/<name>
+  --models-config configs/models.yaml --variants C0 C3 C4 C34 A1 A2 A3 A4 \
+  --split development --output-dir outputs/runs/<name>
 ```
 
-Learned variants (C3, C4, C34) are recorded as explicit failures until verified
-FBCNN/DE-GAN adapters are connected; no classical method is substituted.
+`--models-config` is required only when C3, C4, or C34 is requested. Checkpoint
+hashes are verified before loading; if a model is unavailable, the command
+stops explicitly and never substitutes a classical method under a learned label.
 
 ## Demonstration app
 
@@ -128,6 +143,26 @@ Commands whose configuration is still `null` stop with an explicit
 "unresolved" error instead of using a default.
 `configs/smoke_test_registration.yaml` is smoke-test-only, like the C0 smoke
 configuration.
+
+## Synthetic OCR comparison
+
+Run the synthetic OCR comparison after the C0 output exists:
+
+```bash
+.venv/bin/python scripts/04_run_ocr_comparison.py \
+  --document-id SAMPLE_01 \
+  --original data/fixtures/sample_01/original.jpg \
+  --transmitted data/fixtures/sample_01/transmitted.jpg \
+  --restored C0_artifact=outputs/runs/smoke_sample_01/03_artifact_repair.png \
+  --restored C0_binary=outputs/runs/smoke_sample_01/04_binarization.png \
+  --transcript data/fixtures/sample_01/transcript.txt \
+  --config configs/smoke_test_ocr.yaml \
+  --output-dir outputs/runs/smoke_sample_01/ocr
+```
+
+The OCR smoke configuration is not a frozen research choice. The language and
+page-segmentation mode in `configs/ocr.yaml` intentionally remain unresolved
+until they are selected using genuine development data.
 
 ## Next required human decision
 

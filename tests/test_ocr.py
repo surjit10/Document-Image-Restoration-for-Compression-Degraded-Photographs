@@ -48,3 +48,22 @@ def test_tesseract_failure_is_not_hidden() -> None:
     with pytest.raises(OcrError, match="language data missing"):
         run_tesseract(np.zeros((2, 2), dtype=np.uint8), config, runner=failing_runner)
 
+
+def test_optional_engine_and_tessdata_are_passed_explicitly() -> None:
+    captured = {}
+
+    def fake_runner(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stdout=b"text", stderr=b"")
+
+    config = TesseractConfig(
+        executable="configured-tesseract",
+        language="eng",
+        page_segmentation_mode=3,
+        engine_mode=1,
+        tessdata_directory="configured-tessdata",
+    )
+    run_tesseract(np.zeros((2, 2), dtype=np.uint8), config, runner=fake_runner)
+    assert captured["command"][-4:] == ["--psm", "3", "--tessdata-dir", "configured-tessdata"]
+    assert captured["command"][-6:-4] == ["--oem", "1"]
+

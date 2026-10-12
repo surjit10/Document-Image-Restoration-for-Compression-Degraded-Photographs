@@ -1,0 +1,14 @@
+schema_version: 1
+purpose: unfrozen_smoke_test_only_not_research_parameters
+engine: tesseract
+executable: ../.local-tools/tesseract/usr/bin/tesseract
+tessdata_directory: ../.local-tools/tesseract/usr/share/tesseract-ocr/5/tessdata
+language: eng
+engine_mode: 1
+page_segmentation_mode: 3
+text_normalization:
+  unicode_form: NFC
+  preserve_case: true
+  preserve_meaningful_punctuation: true
+  collapse_whitespace: true
+  strip_outer_whitespace: true

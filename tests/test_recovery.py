@@ -37,6 +37,16 @@ def test_zero_baseline_gap_is_undefined() -> None:
     assert result.status == "undefined_no_baseline_gap"
 
 
+def test_baseline_better_than_original_has_no_interpretable_recovery() -> None:
+    result = recovery_fraction(
+        ceiling_error=0.50,
+        baseline_error=0.20,
+        result_error=0.10,
+    )
+    assert result.value is None
+    assert result.status == "undefined_nonpositive_reference_gap"
+
+
 def test_invalid_error_rate_is_rejected() -> None:
     with pytest.raises(ValueError, match="non-negative"):
         recovery_fraction(

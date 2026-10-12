@@ -26,6 +26,8 @@ from src.demo import (  # noqa: E402
     run_demo,
 )
 from src.evaluation.ocr import OcrError  # noqa: E402
+from src.models.checkpoints import ModelLoadError  # noqa: E402
+from src.models.learned_config import load_learned_stages  # noqa: E402
 from src.pipeline.runner import STANDARD_VARIANTS, StageChoice  # noqa: E402
 
 
@@ -46,6 +48,18 @@ VARIANT_LABELS = {
     "A4": "A4 — Ablation: no binarization",
 }
 
+
+@st.cache_resource(show_spinner="Loading verified learned checkpoint…")
+def learned_adapters(artifact_repair: bool, binarization: bool):
+    """Load each large model once and only when the selected variant needs it."""
+
+    return load_learned_stages(
+        PROJECT_ROOT / "configs" / "models.yaml",
+        base_dir=PROJECT_ROOT,
+        artifact_repair=artifact_repair,
+        binarization=binarization,
+    )
+
 st.set_page_config(page_title="Document Restoration Lab", layout="wide")
 st.title("Document Restoration Lab")
 
@@ -65,11 +79,18 @@ with st.sidebar:
         "Restoration configuration", list(VARIANT_LABELS), format_func=VARIANT_LABELS.get
     )
     variant = STANDARD_VARIANTS[variant_name]
-    if StageChoice.LEARNED in variant.to_dict().values():
-        st.info(
-            "No verified FBCNN/DE-GAN adapter is installed yet, so learned stages "
-            "will fail explicitly instead of substituting a classical method."
-        )
+    needs_artifact_model = variant.artifact_repair == StageChoice.LEARNED
+    needs_binarization_model = variant.binarization == StageChoice.LEARNED
+    learned = None
+    if needs_artifact_model or needs_binarization_model:
+        try:
+            learned = learned_adapters(
+                needs_artifact_model, needs_binarization_model
+            )
+        except (ModelLoadError, ValueError) as exc:
+            st.error(f"Learned model unavailable: {exc}")
+        else:
+            st.caption("Verified learned checkpoint(s) loaded on CPU.")
     ocr_settings, ocr_reason = ocr_status(PROJECT_ROOT / "configs" / "ocr.yaml")
     if ocr_settings is None:
         st.caption(f"OCR unavailable: {ocr_reason}")
@@ -100,7 +121,7 @@ if not document.has_jpeg_evidence:
     )
 
 with st.spinner(f"Running {variant_name}…"):
-    result = run_demo(document, config, variant)
+    result = run_demo(document, config, variant, learned=learned)
 
 if result.succeeded:
     st.success(f"{variant_name} completed.")

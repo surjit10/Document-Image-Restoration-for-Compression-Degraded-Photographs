@@ -25,6 +25,8 @@ class TesseractConfig:
     executable: str
     language: str
     page_segmentation_mode: int
+    engine_mode: int | None = None
+    tessdata_directory: str | None = None
 
     def __post_init__(self) -> None:
         if not self.executable.strip():
@@ -33,6 +35,10 @@ class TesseractConfig:
             raise ValueError("Tesseract language must be explicitly configured")
         if not 0 <= self.page_segmentation_mode <= 13:
             raise ValueError("Tesseract page segmentation mode must be between 0 and 13")
+        if self.engine_mode is not None and not 0 <= self.engine_mode <= 3:
+            raise ValueError("Tesseract engine mode must be between 0 and 3")
+        if self.tessdata_directory is not None and not self.tessdata_directory.strip():
+            raise ValueError("Tesseract data directory must not be empty")
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +67,19 @@ def resolve_tesseract_executable(configured_value: str) -> Path:
     return Path(resolved)
 
 
+def resolve_tessdata_directory(configured_value: str | None) -> Path | None:
+    """Resolve an explicitly configured tessdata directory when supplied."""
+
+    if configured_value is None:
+        return None
+    configured_path = Path(configured_value)
+    if not configured_path.is_dir():
+        raise OcrError(
+            f"configured Tesseract data directory does not exist: {configured_path}"
+        )
+    return configured_path
+
+
 def _encode_png(image: np.ndarray) -> bytes:
     validate_image_array(image)
     buffer = BytesIO()
@@ -76,15 +95,35 @@ def run_tesseract(
 ) -> OcrResult:
     """Recognize an image through Tesseract's stdin/stdout interface."""
 
-    command = (
-        config.executable,
+    # A controlled runner is used by unit tests and callers that provide their
+    # own execution environment. Real subprocess execution validates paths.
+    executable = (
+        resolve_tesseract_executable(config.executable)
+        if runner is subprocess.run
+        else Path(config.executable)
+    )
+    tessdata_directory = (
+        resolve_tessdata_directory(config.tessdata_directory)
+        if runner is subprocess.run
+        else (
+            Path(config.tessdata_directory)
+            if config.tessdata_directory is not None
+            else None
+        )
+    )
+    command_parts = [
+        str(executable),
         "stdin",
         "stdout",
         "-l",
         config.language,
-        "--psm",
-        str(config.page_segmentation_mode),
-    )
+    ]
+    if config.engine_mode is not None:
+        command_parts.extend(("--oem", str(config.engine_mode)))
+    command_parts.extend(("--psm", str(config.page_segmentation_mode)))
+    if tessdata_directory is not None:
+        command_parts.extend(("--tessdata-dir", str(tessdata_directory)))
+    command = tuple(command_parts)
     started = perf_counter()
     completed = runner(
         list(command),

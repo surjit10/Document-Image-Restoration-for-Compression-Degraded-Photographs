@@ -1,14 +1,32 @@
 schema_version: 1
+purpose: integration_smoke_only_not_frozen_for_final_evaluation
 stage3:
   name: FBCNN
   repository: https://github.com/jiaxi-jiang/FBCNN
-  checkpoint_path: null
-  checkpoint_sha256: null
-  verification_status: unverified
+  source_commit: 54d1831927506b3247e2d4d245abb4f4dab1a1cd
+  license: Apache-2.0
+  checkpoint_source: https://github.com/jiaxi-jiang/FBCNN/releases/download/v1.0/fbcnn_color.pth
+  checkpoint_path: models/checkpoints/fbcnn/fbcnn_color.pth
+  checkpoint_sha256: 8b0e4ef23d59cf7ac934a342cb31a17619e4fa4a0b3374a9d78c5174312387e8
+  source_file: .local-tools/model-sources/FBCNN/models/network_fbcnn.py
+  verification_status: adapter_checkpoint_load_and_cpu_pilot_inference_verified
+  inference:
+    device: cpu
+    tile_size: 512
+    tile_overlap: 32
 stage4:
   name: DE-GAN
   repository: https://github.com/dali92002/DE-GAN
-  checkpoint_path: null
-  checkpoint_sha256: null
-  verification_status: unverified
+  source_commit: 7281836455608337c940fa0de67cceffbc5c026d
+  license: GPL-3.0-with-upstream-academic-use-notice
+  checkpoint_source: https://drive.google.com/file/d/1J_t-TzR2rxp94SzfPoeuJniSFLfY3HM-/view
+  checkpoint_path: models/checkpoints/degan/binarization_generator_weights.h5
+  checkpoint_sha256: e3068c8ac7034f52411d47f08e9bb32e1de1b51d4d54e052951cce0d8bf66342
+  verification_status: tensorflow_2_20_strict_load_and_cpu_pilot_inference_verified
+  inference:
+    device: cpu
+    tile_size: 256
+    padding_value: 1.0
+    threshold: 0.95
+    biggest_layer: 1024
 
