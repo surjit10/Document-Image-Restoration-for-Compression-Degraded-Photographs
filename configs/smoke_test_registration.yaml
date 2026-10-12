@@ -1,0 +1,11 @@
+schema_version: 1
+purpose: smoke_test_only_not_for_research_results
+
+detector: orb
+max_features: 2000
+ratio_test: 0.75
+model: scale_only
+ransac_reprojection_threshold: 3.0
+minimum_inliers: 20
+minimum_inlier_ratio: 0.5
+aligned_border_value: 255

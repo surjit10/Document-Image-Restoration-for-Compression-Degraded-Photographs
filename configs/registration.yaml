@@ -1,0 +1,12 @@
+schema_version: 1
+
+# Pair-registration thresholds are selected on pilot/development pairs.
+# Null values are intentional and make the registration command fail clearly.
+detector: null
+max_features: null
+ratio_test: null
+model: null
+ransac_reprojection_threshold: null
+minimum_inliers: null
+minimum_inlier_ratio: null
+aligned_border_value: null

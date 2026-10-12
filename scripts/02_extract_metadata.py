@@ -7,7 +7,8 @@ import argparse
 import json
 from pathlib import Path
 
-from src.dataset.jpeg_parser import MetadataError, extract_image_metadata
+from src.dataset.channel_metadata import compare_channel
+from src.dataset.jpeg_parser import ImageMetadata, MetadataError, extract_image_metadata
 from src.dataset.manifest import load_manifest_records
 
 
@@ -46,6 +47,20 @@ def main() -> int:
             except MetadataError as exc:
                 failures += 1
                 images[field] = {"status": "failed", "error": str(exc)}
+
+        original = images.get("original_path")
+        transmitted = images.get("transmitted_path")
+        if (
+            isinstance(original, dict)
+            and isinstance(transmitted, dict)
+            and "sha256" in original
+            and "sha256" in transmitted
+        ):
+            document_metadata["channel"] = compare_channel(
+                ImageMetadata(**original), ImageMetadata(**transmitted)
+            ).to_dict()
+        else:
+            document_metadata["channel"] = None
 
         args.output_dir.mkdir(parents=True, exist_ok=True)
         output_path = args.output_dir / f"{document_id}.json"
