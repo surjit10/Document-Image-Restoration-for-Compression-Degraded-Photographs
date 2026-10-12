@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from src.core.config import ConfigError, load_yaml_config
-from src.pipeline.classical import ClassicalPipelineConfig
+from src.pipeline.runner import ClassicalPipelineConfig
 from src.stages.artifact_classical import (
     ArtifactEvidenceConfig,
     ArtifactFilterConfig,

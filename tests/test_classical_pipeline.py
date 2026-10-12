@@ -97,3 +97,23 @@ def test_save_c0_run_writes_trace_and_refuses_implicit_overwrite(
 
     with pytest.raises(PipelineRunError, match="overwrite=True"):
         save_c0_run(result, config, tmp_path)
+
+
+def test_c0_accepts_exif_rotated_input(tmp_path: Path) -> None:
+    from PIL import Image
+
+    rotated_path = tmp_path / "rotated.jpg"
+    with Image.open(SAMPLE_IMAGE) as image:
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        image.transpose(Image.Transpose.ROTATE_90).save(
+            rotated_path, format="JPEG", quality=35, exif=exif
+        )
+    image = load_rgb_image(rotated_path)
+    metadata = extract_image_metadata(rotated_path)
+    assert image.shape[:2] == (metadata.width, metadata.height)
+
+    result = run_c0("ROTATED", image, metadata, load_c0_config(SMOKE_CONFIG))
+    assert result.succeeded, result.failure_reason
+    assert result.artifact_evidence is not None
+    assert result.artifact_evidence.mode == EvidenceMode.QUANTIZATION_AWARE
