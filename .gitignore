@@ -35,3 +35,6 @@ outputs/**
 !outputs/**/
 !outputs/**/.gitkeep
 
+# Local user-supplied images and generated development comparisons.
+reference/temp test data?/**
+

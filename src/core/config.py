@@ -12,7 +12,9 @@ class ConfigError(ValueError):
     """Raised when a configuration file is missing or malformed."""
 
 
-def load_yaml_config(path: str | Path) -> dict[str, Any]:
+def load_yaml_config(
+    path: str | Path, *, supported_versions: tuple[int, ...] = (1,)
+) -> dict[str, Any]:
     """Load a YAML mapping without inventing defaults for missing values."""
 
     config_path = Path(path)
@@ -26,7 +28,7 @@ def load_yaml_config(path: str | Path) -> dict[str, Any]:
 
     if not isinstance(content, dict):
         raise ConfigError(f"configuration root must be a mapping: {config_path}")
-    if content.get("schema_version") != 1:
+    if content.get("schema_version") not in supported_versions:
         raise ConfigError(f"unsupported or missing schema_version in {config_path}")
     return content
 

@@ -77,6 +77,11 @@ def _stage_summary(result: StageResult) -> dict[str, Any]:
 def run_report(result: RunResult, config: ClassicalPipelineConfig) -> dict[str, Any]:
     """Build a JSON-compatible trace without embedding image arrays."""
 
+    configuration_snapshot = asdict(config)
+    # Preserve the exact schema/version-1 snapshot for legacy configurations.
+    if configuration_snapshot.get("enhancements") is None:
+        configuration_snapshot.pop("enhancements", None)
+
     return {
         "document_id": result.document_id,
         "configuration": result.configuration,
@@ -102,7 +107,7 @@ def run_report(result: RunResult, config: ClassicalPipelineConfig) -> dict[str, 
             if result.artifact_evidence is not None
             else None
         ),
-        "configuration_snapshot": json_compatible(asdict(config)),
+        "configuration_snapshot": json_compatible(configuration_snapshot),
     }
 
 

@@ -153,15 +153,31 @@ def _grayscale(image: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) if image.ndim == 3 else image
 
 
-def detect_polarity(gray: np.ndarray) -> PolarityDetection:
-    """Treat the larger Otsu class as the probable page background."""
+def _mask_pixels(gray: np.ndarray, mask: np.ndarray | None) -> np.ndarray:
+    if mask is None:
+        return gray.reshape(-1)
+    if mask.shape != gray.shape:
+        raise IlluminationError(
+            f"page mask shape {mask.shape} does not match grayscale image {gray.shape}"
+        )
+    selected = gray[mask > 0]
+    if selected.size == 0:
+        raise IlluminationError("page mask contains no pixels")
+    return selected
+
+
+def detect_polarity(gray: np.ndarray, mask: np.ndarray | None = None) -> PolarityDetection:
+    """Treat the larger Otsu class inside an optional page mask as background."""
 
     validate_image_array(gray)
     if gray.ndim != 2:
         raise IlluminationError("polarity detection requires a grayscale image")
-    threshold, _ = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    dark_count = int(np.count_nonzero(gray <= threshold))
-    light_count = int(gray.size - dark_count)
+    pixels = _mask_pixels(gray, mask)
+    threshold, _ = cv2.threshold(
+        pixels.reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+    )
+    dark_count = int(np.count_nonzero(pixels <= threshold))
+    light_count = int(pixels.size - dark_count)
     polarity = (
         PolarityMode.DARK_ON_LIGHT
         if light_count >= dark_count
@@ -266,13 +282,18 @@ def _apply_clahe(image: np.ndarray, config: IlluminationConfig) -> np.ndarray:
 
 
 def correct_illumination(
-    image: np.ndarray, config: IlluminationConfig
+    image: np.ndarray,
+    config: IlluminationConfig,
+    mask: np.ndarray | None = None,
 ) -> IlluminationCorrection:
-    """Estimate and divide out a low-frequency illumination field."""
+    """Estimate illumination, optionally using and modifying only a page mask."""
 
     validate_image_array(image)
     gray = _grayscale(image)
-    detected = detect_polarity(gray)
+    valid = np.ones(gray.shape, dtype=bool) if mask is None else mask > 0
+    if mask is not None:
+        _mask_pixels(gray, mask)
+    detected = detect_polarity(gray, mask)
     polarity = (
         detected.polarity
         if config.polarity_mode == PolarityMode.AUTO
@@ -280,14 +301,18 @@ def correct_illumination(
     )
 
     working_gray = gray if polarity == PolarityMode.DARK_ON_LIGHT else 255 - gray
-    background, kernel_diagnostics = estimate_background_field(working_gray, config)
+    background_input = working_gray.copy()
+    if mask is not None:
+        page_background = int(round(float(np.percentile(working_gray[valid], 90))))
+        background_input[~valid] = page_background
+    background, kernel_diagnostics = estimate_background_field(background_input, config)
     if not np.isfinite(background).all():
         raise IlluminationError("background field contains non-finite values")
 
     target = (
         float(config.fixed_target_background)
         if config.target_mode == TargetMode.FIXED
-        else float(np.median(background))
+        else float(np.median(background[valid]))
     )
     if not np.isfinite(target) or target <= 0:
         raise IlluminationError("target background is invalid")
@@ -302,7 +327,11 @@ def correct_illumination(
         unbounded = working_image * factor
 
     clipping_mask = (unbounded < 0.0) | (unbounded > 255.0)
-    clipping_fraction = float(np.count_nonzero(clipping_mask) / clipping_mask.size)
+    if image.ndim == 3:
+        valid_clipping = clipping_mask[valid, :]
+    else:
+        valid_clipping = clipping_mask[valid]
+    clipping_fraction = float(np.count_nonzero(valid_clipping) / valid_clipping.size)
     if clipping_fraction > config.maximum_clipping_fraction:
         raise IlluminationError(
             "illumination correction exceeded the configured clipping fraction"
@@ -312,6 +341,8 @@ def correct_illumination(
     if polarity == PolarityMode.LIGHT_ON_DARK:
         corrected = 255 - corrected
     corrected = _apply_clahe(corrected, config)
+    if mask is not None:
+        corrected[~valid] = image[~valid]
     validate_image_array(corrected)
 
     return IlluminationCorrection(
@@ -326,23 +357,29 @@ def correct_illumination(
             "otsu_threshold": detected.otsu_threshold,
             "dark_pixel_count": detected.dark_pixel_count,
             "light_pixel_count": detected.light_pixel_count,
-            "background_min": float(background.min()),
-            "background_max": float(background.max()),
-            "background_median": float(np.median(background)),
+            "background_min": float(background[valid].min()),
+            "background_max": float(background[valid].max()),
+            "background_median": float(np.median(background[valid])),
             "target_background": target,
             "clipping_fraction": clipping_fraction,
+            "page_mask_used": mask is not None,
+            "page_mask_pixel_count": int(np.count_nonzero(valid)),
             "clahe_enabled": config.clahe_enabled,
             **kernel_diagnostics,
         },
     )
 
 
-def process_illumination(image: np.ndarray, config: IlluminationConfig) -> StageResult:
+def process_illumination(
+    image: np.ndarray,
+    config: IlluminationConfig,
+    mask: np.ndarray | None = None,
+) -> StageResult:
     """Run Stage 2 and declare an unchanged-image fallback on safety failure."""
 
     started = perf_counter()
     try:
-        correction = correct_illumination(image, config)
+        correction = correct_illumination(image, config, mask)
     except (IlluminationError, cv2.error, FloatingPointError) as exc:
         return StageResult(
             image=image.copy(),

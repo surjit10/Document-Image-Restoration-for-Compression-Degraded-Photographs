@@ -29,6 +29,14 @@ from src.stages.illumination import (
     PolarityMode,
     TargetMode,
 )
+from src.stages.enhanced import (
+    AdaptiveBinarizationConfig,
+    EnhancementConfig,
+    OrientationConfig,
+    PageMaskConfig,
+    QualityGateConfig,
+    TextEnhancementConfig,
+)
 
 
 def _value(mapping: dict[str, Any], key: str, path: str) -> Any:
@@ -54,7 +62,7 @@ def _enum(enum_type: type, value: Any, path: str) -> Any:
 def load_c0_config(path: str | Path) -> ClassicalPipelineConfig:
     """Load every operative C0 parameter without supplying defaults."""
 
-    root = load_yaml_config(path)
+    root = load_yaml_config(path, supported_versions=(1, 2, 3))
     geometry = _section(root, "geometry", "root")
     page = _section(geometry, "page_detection", "geometry")
     skew = _section(geometry, "skew_fallback", "geometry")
@@ -101,6 +109,224 @@ def load_c0_config(path: str | Path) -> ClassicalPipelineConfig:
     purpose = _value(root, "purpose", "root")
     if not isinstance(purpose, str) or not purpose.strip():
         raise ConfigError("required configuration value must be a non-empty string: root.purpose")
+
+    schema_version = root.get("schema_version", 1)
+    enhancements: EnhancementConfig | None = None
+    if schema_version in (2, 3):
+        enhancement_values = _section(root, "enhancements", "root")
+        orientation = _section(enhancement_values, "orientation", "enhancements")
+        page_mask = _section(enhancement_values, "page_mask", "enhancements")
+        illumination_safety = _section(
+            enhancement_values, "illumination_safety", "enhancements"
+        )
+        quality_gate = _section(enhancement_values, "quality_gate", "enhancements")
+        adaptive = _section(
+            enhancement_values, "adaptive_binarization", "enhancements"
+        )
+        text_enhancement = (
+            _section(enhancement_values, "text_enhancement", "enhancements")
+            if schema_version == 3
+            else None
+        )
+        candidates = _value(
+            orientation, "candidate_degrees", "enhancements.orientation"
+        )
+        if not isinstance(candidates, list):
+            raise ConfigError("enhancements.orientation.candidate_degrees must be a list")
+        try:
+            enhancements = EnhancementConfig(
+                orientation=OrientationConfig(
+                    enabled=_value(orientation, "enabled", "enhancements.orientation"),
+                    candidate_degrees=tuple(int(value) for value in candidates),
+                    maximum_scoring_dimension=_value(
+                        orientation,
+                        "maximum_scoring_dimension",
+                        "enhancements.orientation",
+                    ),
+                    minimum_confidence_margin=_value(
+                        orientation,
+                        "minimum_confidence_margin",
+                        "enhancements.orientation",
+                    ),
+                    top_bias_weight=_value(
+                        orientation, "top_bias_weight", "enhancements.orientation"
+                    ),
+                ),
+                page_mask=PageMaskConfig(
+                    enabled=_value(page_mask, "enabled", "enhancements.page_mask"),
+                    blur_kernel_size=_value(
+                        page_mask, "blur_kernel_size", "enhancements.page_mask"
+                    ),
+                    closing_kernel_ratio=_value(
+                        page_mask, "closing_kernel_ratio", "enhancements.page_mask"
+                    ),
+                    opening_kernel_ratio=_value(
+                        page_mask, "opening_kernel_ratio", "enhancements.page_mask"
+                    ),
+                    minimum_page_area_ratio=_value(
+                        page_mask, "minimum_page_area_ratio", "enhancements.page_mask"
+                    ),
+                    maximum_page_area_ratio=_value(
+                        page_mask, "maximum_page_area_ratio", "enhancements.page_mask"
+                    ),
+                    minimum_solidity=_value(
+                        page_mask, "minimum_solidity", "enhancements.page_mask"
+                    ),
+                    minimum_brightness_delta=_value(
+                        page_mask, "minimum_brightness_delta", "enhancements.page_mask"
+                    ),
+                    use_min_area_rectangle_fallback=_value(
+                        page_mask,
+                        "use_min_area_rectangle_fallback",
+                        "enhancements.page_mask",
+                    ),
+                ),
+                use_page_mask_for_illumination=_value(
+                    illumination_safety,
+                    "use_page_mask",
+                    "enhancements.illumination_safety",
+                ),
+                require_page_mask_for_illumination=_value(
+                    illumination_safety,
+                    "require_page_mask",
+                    "enhancements.illumination_safety",
+                ),
+                quality_gate=QualityGateConfig(
+                    enabled=_value(quality_gate, "enabled", "enhancements.quality_gate"),
+                    minimum_edge_retention=_value(
+                        quality_gate,
+                        "minimum_edge_retention",
+                        "enhancements.quality_gate",
+                    ),
+                    maximum_edge_amplification=_value(
+                        quality_gate,
+                        "maximum_edge_amplification",
+                        "enhancements.quality_gate",
+                    ),
+                    minimum_contrast_retention=_value(
+                        quality_gate,
+                        "minimum_contrast_retention",
+                        "enhancements.quality_gate",
+                    ),
+                    minimum_foreground_fraction=_value(
+                        quality_gate,
+                        "minimum_foreground_fraction",
+                        "enhancements.quality_gate",
+                    ),
+                    maximum_foreground_fraction=_value(
+                        quality_gate,
+                        "maximum_foreground_fraction",
+                        "enhancements.quality_gate",
+                    ),
+                    maximum_foreground_fraction_delta=_value(
+                        quality_gate,
+                        "maximum_foreground_fraction_delta",
+                        "enhancements.quality_gate",
+                    ),
+                ),
+                adaptive_binarization=AdaptiveBinarizationConfig(
+                    enabled=_value(adaptive, "enabled", "enhancements.adaptive_binarization"),
+                    window_to_stroke_multiplier=_value(
+                        adaptive,
+                        "window_to_stroke_multiplier",
+                        "enhancements.adaptive_binarization",
+                    ),
+                    minimum_window_size=_value(
+                        adaptive, "minimum_window_size", "enhancements.adaptive_binarization"
+                    ),
+                    maximum_window_size=_value(
+                        adaptive, "maximum_window_size", "enhancements.adaptive_binarization"
+                    ),
+                    fallback_to_otsu=_value(
+                        adaptive, "fallback_to_otsu", "enhancements.adaptive_binarization"
+                    ),
+                    minimum_foreground_fraction=_value(
+                        adaptive,
+                        "minimum_foreground_fraction",
+                        "enhancements.adaptive_binarization",
+                    ),
+                    maximum_foreground_fraction=_value(
+                        adaptive,
+                        "maximum_foreground_fraction",
+                        "enhancements.adaptive_binarization",
+                    ),
+                ),
+                text_enhancement=(
+                    TextEnhancementConfig(
+                        enabled=_value(
+                            text_enhancement,
+                            "enabled",
+                            "enhancements.text_enhancement",
+                        ),
+                        upscale_factor=_value(
+                            text_enhancement,
+                            "upscale_factor",
+                            "enhancements.text_enhancement",
+                        ),
+                        maximum_output_megapixels=_value(
+                            text_enhancement,
+                            "maximum_output_megapixels",
+                            "enhancements.text_enhancement",
+                        ),
+                        interpolation=_value(
+                            text_enhancement,
+                            "interpolation",
+                            "enhancements.text_enhancement",
+                        ),
+                        sharpen_sigma=_value(
+                            text_enhancement,
+                            "sharpen_sigma",
+                            "enhancements.text_enhancement",
+                        ),
+                        sharpen_amount=_value(
+                            text_enhancement,
+                            "sharpen_amount",
+                            "enhancements.text_enhancement",
+                        ),
+                        detail_threshold=_value(
+                            text_enhancement,
+                            "detail_threshold",
+                            "enhancements.text_enhancement",
+                        ),
+                        minimum_roundtrip_psnr_db=_value(
+                            text_enhancement,
+                            "minimum_roundtrip_psnr_db",
+                            "enhancements.text_enhancement",
+                        ),
+                        maximum_clipped_fraction=_value(
+                            text_enhancement,
+                            "maximum_clipped_fraction",
+                            "enhancements.text_enhancement",
+                        ),
+                        minimum_edge_retention=_value(
+                            text_enhancement,
+                            "minimum_edge_retention",
+                            "enhancements.text_enhancement",
+                        ),
+                        maximum_edge_amplification=_value(
+                            text_enhancement,
+                            "maximum_edge_amplification",
+                            "enhancements.text_enhancement",
+                        ),
+                        minimum_contrast_retention=_value(
+                            text_enhancement,
+                            "minimum_contrast_retention",
+                            "enhancements.text_enhancement",
+                        ),
+                        maximum_foreground_fraction_delta=_value(
+                            text_enhancement,
+                            "maximum_foreground_fraction_delta",
+                            "enhancements.text_enhancement",
+                        ),
+                    )
+                    if text_enhancement is not None
+                    else None
+                ),
+            )
+        except (TypeError, ValueError) as exc:
+            raise ConfigError(f"invalid enhancements configuration: {exc}") from exc
+    elif schema_version != 1:
+        raise ConfigError(f"unsupported C0 schema_version: {schema_version!r}")
 
     return ClassicalPipelineConfig(
         purpose=purpose,
@@ -265,4 +491,5 @@ def load_c0_config(path: str | Path) -> ClassicalPipelineConfig:
                 ),
             ),
         ),
+        enhancements=enhancements,
     )

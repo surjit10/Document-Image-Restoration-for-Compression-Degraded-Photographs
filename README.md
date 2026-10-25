@@ -94,6 +94,53 @@ Run the complete classical C0 smoke test with:
 `configs/smoke_test_c0.yaml` is explicitly labeled as smoke-test-only. Its
 values are not frozen research parameters.
 
+### Opt-in enhanced C0 (schema version 2)
+
+The legacy smoke configuration remains unchanged and reproducible. An
+experimental V2 configuration adds conservative right-angle orientation,
+bright-page masking with a folded-page rectangle fallback, page-masked
+illumination/polarity estimation, no-reference quality gates, and text-scale
+Sauvola window selection:
+
+```bash
+.venv/bin/python scripts/03_run_c0.py \
+  --document-id SAMPLE_01_V2 \
+  --input data/fixtures/sample_01/transmitted.jpg \
+  --config configs/smoke_test_c0_v2.yaml \
+  --output-dir outputs/runs/smoke_sample_01_v2
+```
+
+V2 is development-only and is not a frozen research configuration. A
+low-confidence orientation is left unchanged; illumination is skipped when a
+required page mask is unavailable; and illumination/artifact candidates that
+violate the configured text-preservation checks fall back to the preceding
+image. Reports record orientation confidence, page-mask evidence, gate
+decisions, the selected binarization window, and all fallbacks.
+
+Both grayscale artifact-repair and binary outputs must be evaluated. V2 does
+not claim OCR improvement until it is compared with manually verified
+transcripts on the development set and then a held-out final-test set.
+
+### Fidelity-gated text enhancement (schema version 3)
+
+V3 preserves the V2 geometry path and adds an opt-in, non-generative text
+enhancement immediately after page rectification. It uses bounded Lanczos
+resampling and mild luminance-only unsharp masking. The candidate is compared
+with the exact V2 geometry image after a downsampled round trip; if PSNR, edge,
+contrast, foreground, or clipping limits fail, the exact V2 image is retained.
+
+```bash
+.venv/bin/python scripts/03_run_c0.py \
+  --document-id SAMPLE_01_V3 \
+  --input data/fixtures/sample_01/transmitted.jpg \
+  --config configs/smoke_test_c0_v3.yaml \
+  --output-dir outputs/runs/smoke_sample_01_v3
+```
+
+The output-resolution cap prevents uncontrolled memory growth. V1 and V2 do
+not load the new settings and therefore retain their previous behavior. See
+`docs/v3_text_enhancement.md` for the design, safeguards, and evaluation rules.
+
 ## Dataset commands
 
 Once pairs are listed in `data/manifests/documents.csv`:

@@ -66,7 +66,16 @@ def test_unsupported_format_and_tiny_image_are_rejected() -> None:
 
 def test_only_complete_pipeline_configs_are_offered_and_ocr_reports_reason() -> None:
     configs = available_pipeline_configs(PROJECT_ROOT / "configs")
-    assert list(configs) == ["smoke_test_c0.yaml"]
+    assert list(configs) == [
+        "smoke_test_c0.yaml",
+        "smoke_test_c0_v2.yaml",
+        "smoke_test_c0_v3.yaml",
+    ]
+    assert configs["smoke_test_c0.yaml"].enhancements is None
+    assert configs["smoke_test_c0_v2.yaml"].enhancements is not None
+    assert configs["smoke_test_c0_v2.yaml"].enhancements.text_enhancement is None
+    assert configs["smoke_test_c0_v3.yaml"].enhancements is not None
+    assert configs["smoke_test_c0_v3.yaml"].enhancements.text_enhancement is not None
     settings, reason = ocr_status(PROJECT_ROOT / "configs" / "ocr.yaml")
     assert settings is None and "unresolved" in reason
 
