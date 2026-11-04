@@ -87,16 +87,57 @@ class CleanupConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class SmoothRenderingConfig:
+    """Optional anti-aliased display rendering; never replaces the binary output."""
+
+    enabled: bool
+    upscale_factor: int | None
+    edge_contrast: float | None
+    background_margin: float | None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise BinarizationError("smooth_rendering.enabled must be true or false")
+        parameters = (self.upscale_factor, self.edge_contrast, self.background_margin)
+        if self.enabled:
+            if any(value is None for value in parameters):
+                raise BinarizationError(
+                    "all smooth_rendering parameters are required when it is enabled"
+                )
+            assert self.upscale_factor is not None
+            assert self.edge_contrast is not None
+            assert self.background_margin is not None
+            if isinstance(self.upscale_factor, bool) or not isinstance(self.upscale_factor, int):
+                raise BinarizationError("upscale_factor must be an integer")
+            if not 1 <= self.upscale_factor <= 4:
+                raise BinarizationError("upscale_factor must be between 1 and 4")
+            if not np.isfinite(self.edge_contrast) or self.edge_contrast <= 0:
+                raise BinarizationError("edge_contrast must be positive and finite")
+            if not np.isfinite(self.background_margin) or self.background_margin < 0:
+                raise BinarizationError("background_margin must be non-negative and finite")
+        elif any(value is not None for value in parameters):
+            raise BinarizationError(
+                "smooth_rendering parameters must be null when it is disabled"
+            )
+
+
+SMOOTH_RENDERING_DISABLED = SmoothRenderingConfig(False, None, None, None)
+
+
+@dataclass(frozen=True, slots=True)
 class BinarizationConfig:
     method: BinarizationMethod
     sauvola: SauvolaConfig | None
     cleanup: CleanupConfig
+    smooth_rendering: SmoothRenderingConfig = SMOOTH_RENDERING_DISABLED
 
     def __post_init__(self) -> None:
         if self.method == BinarizationMethod.SAUVOLA and self.sauvola is None:
             raise BinarizationError("Sauvola configuration is required for Sauvola")
         if self.method == BinarizationMethod.OTSU and self.sauvola is not None:
             raise BinarizationError("Sauvola configuration must be null for Otsu")
+        if self.smooth_rendering.enabled and self.method != BinarizationMethod.SAUVOLA:
+            raise BinarizationError("smooth_rendering requires the Sauvola method")
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +169,7 @@ class BinarizationResult:
     binary: np.ndarray
     threshold_map: np.ndarray | None
     diagnostics: dict[str, Any]
+    smooth_rendering: np.ndarray | None = None
 
 
 def _grayscale(image: np.ndarray) -> np.ndarray:
@@ -222,6 +264,39 @@ def sauvola_binarize(image: np.ndarray, config: SauvolaConfig) -> SauvolaResult:
         local_mean=local_mean,
         local_standard_deviation=local_standard_deviation,
     )
+
+
+def render_smooth(
+    image: np.ndarray, sauvola: SauvolaConfig, config: SmoothRenderingConfig
+) -> np.ndarray:
+    """Anti-aliased rendering: Sauvola on a bicubic upscale with a grey edge ramp.
+
+    Pixels clearly above the local threshold become white; pixels near it get a
+    linear grey ramp instead of a hard 0/255 cut, so letter edges look smooth.
+    """
+
+    if not config.enabled:
+        raise BinarizationError("smooth_rendering is disabled")
+    assert config.upscale_factor is not None
+    assert config.edge_contrast is not None
+    assert config.background_margin is not None
+    gray = _grayscale(image)
+    factor = config.upscale_factor
+    upscaled = cv2.resize(
+        gray, None, fx=factor, fy=factor, interpolation=cv2.INTER_CUBIC
+    ).astype(np.float64)
+    # Scale the window with the image so it covers the same text area.
+    window_size = sauvola.window_size * factor
+    window_size += 1 - window_size % 2
+    local_mean, local_standard_deviation = _window_statistics(
+        upscaled, window_size, sauvola.padding_mode
+    )
+    threshold_map = local_mean * (
+        1.0 + sauvola.k * (local_standard_deviation / sauvola.dynamic_range - 1.0)
+    )
+    ramp = np.clip((upscaled - threshold_map) * config.edge_contrast + 128.0, 0.0, 255.0)
+    ramp[upscaled > threshold_map + config.background_margin] = 255.0
+    return np.rint(ramp).astype(np.uint8)
 
 
 def _bounding_box_distance(first: np.ndarray, second: np.ndarray) -> int:
@@ -353,7 +428,13 @@ def binarize_classical(
     )
     if cleanup.binary.shape != image.shape[:2]:
         raise BinarizationError("binarization changed the image dimensions")
-    return BinarizationResult(cleanup.binary, threshold_map, diagnostics)
+    smooth: np.ndarray | None = None
+    diagnostics["smooth_rendering_enabled"] = config.smooth_rendering.enabled
+    if config.smooth_rendering.enabled:
+        assert config.sauvola is not None
+        smooth = render_smooth(image, config.sauvola, config.smooth_rendering)
+        diagnostics["smooth_rendering_upscale_factor"] = config.smooth_rendering.upscale_factor
+    return BinarizationResult(cleanup.binary, threshold_map, diagnostics, smooth)
 
 
 def process_binarization(image: np.ndarray, config: BinarizationConfig) -> StageResult:
@@ -376,6 +457,8 @@ def process_binarization(image: np.ndarray, config: BinarizationConfig) -> Stage
         diagnostic_images["binarization_threshold_map"] = np.clip(
             np.rint(result.threshold_map), 0, 255
         ).astype(np.uint8)
+    if result.smooth_rendering is not None:
+        diagnostic_images["smooth_rendering"] = result.smooth_rendering
     return StageResult(
         image=result.binary,
         status=StageStatus.SUCCESS,

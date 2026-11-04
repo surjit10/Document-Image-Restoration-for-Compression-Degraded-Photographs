@@ -11,9 +11,7 @@ stage_order:
   - illumination
   - artifact_repair
   - binarization
-parameters:
-  geometry: null
-  illumination: null
-  artifact_repair: null
-  binarization: null
+# Team decision 2026-10-26: stage parameters are frozen in configs/c0.yaml
+# (the file the runner and demo load).
+parameters: configs/c0.yaml
 

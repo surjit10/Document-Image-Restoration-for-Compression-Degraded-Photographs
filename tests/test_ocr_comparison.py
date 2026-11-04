@@ -109,9 +109,15 @@ def test_loads_explicit_smoke_configuration() -> None:
     assert config.normalization.collapse_whitespace is True
 
 
-def test_loader_rejects_unresolved_research_configuration() -> None:
+def test_loader_accepts_decided_and_rejects_unresolved_configuration(tmp_path: Path) -> None:
+    config = load_ocr_evaluation_config("configs/ocr.yaml")
+    assert config.tesseract.page_segmentation_mode == 11
+    unresolved = tmp_path / "ocr.yaml"
+    unresolved.write_text(
+        Path("configs/ocr.yaml").read_text().replace("page_segmentation_mode: 11", "page_segmentation_mode: null")
+    )
     with pytest.raises(ConfigError, match="unresolved"):
-        load_ocr_evaluation_config("configs/ocr.yaml")
+        load_ocr_evaluation_config(unresolved)
 
 
 def test_saves_report_text_and_configuration_without_silent_overwrite(

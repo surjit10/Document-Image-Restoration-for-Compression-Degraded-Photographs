@@ -66,7 +66,9 @@ def ensure_degan() -> None:
     verify_sha256(DEGAN_ZIP_TARGET, DEGAN_ZIP_SHA256)
     print(f"Extracting {DEGAN_ZIP_TARGET} ...")
     with zipfile.ZipFile(DEGAN_ZIP_TARGET, "r") as zf:
-        zf.extractall(DEGAN_H5_TARGET.parent)
+        # The official archive stores the weights under weights/; extract only that file, flattened.
+        member = next(n for n in zf.namelist() if n.endswith("/" + DEGAN_H5_TARGET.name))
+        DEGAN_H5_TARGET.write_bytes(zf.read(member))
     verify_sha256(DEGAN_H5_TARGET, DEGAN_H5_SHA256)
     print(f"[OK] DE-GAN weights extracted and verified: {DEGAN_H5_TARGET}")
 

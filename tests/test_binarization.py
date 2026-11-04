@@ -11,6 +11,7 @@ from src.stages.binarization import (
     CleanupConfig,
     PaddingMode,
     SauvolaConfig,
+    SmoothRenderingConfig,
     cleanup_binary,
     otsu_binarize,
     process_binarization,
@@ -162,3 +163,51 @@ def test_configuration_and_cleanup_reject_invalid_implicit_values() -> None:
     invalid_binary = np.full((8, 8), 127, dtype=np.uint8)
     with pytest.raises(BinarizationError, match="only 0 and 255"):
         cleanup_binary(invalid_binary, _cleanup())
+
+
+def _text_like_image() -> np.ndarray:
+    gray = np.tile(np.linspace(110, 235, 120), (60, 1)).astype(np.uint8)
+    gray[20:24, 10:110] = 20
+    gray[30:50, 40:44] = 25
+    return np.repeat(gray[:, :, None], 3, axis=2)
+
+
+def test_smooth_rendering_is_extra_output_and_leaves_binary_unchanged() -> None:
+    rgb = _text_like_image()
+    plain = BinarizationConfig(BinarizationMethod.SAUVOLA, _sauvola(), _disabled_cleanup())
+    smooth = BinarizationConfig(
+        BinarizationMethod.SAUVOLA,
+        _sauvola(),
+        _disabled_cleanup(),
+        SmoothRenderingConfig(True, 2, 6.0, 25.0),
+    )
+    plain_result = process_binarization(rgb, plain)
+    smooth_result = process_binarization(rgb, smooth)
+    assert "smooth_rendering" not in plain_result.diagnostic_images
+    assert np.array_equal(plain_result.image, smooth_result.image)
+    rendering = smooth_result.diagnostic_images["smooth_rendering"]
+    assert rendering.dtype == np.uint8
+    assert rendering.shape == (rgb.shape[0] * 2, rgb.shape[1] * 2)
+    # Dark text stays black, background stays white, and edges get grey levels.
+    assert rendering[44, 100] == 0
+    assert rendering[10, 200] == 255
+    assert np.any((rendering > 0) & (rendering < 255))
+    assert smooth_result.diagnostics["smooth_rendering_enabled"] is True
+
+
+def test_smooth_rendering_configuration_is_validated() -> None:
+    with pytest.raises(BinarizationError, match="required"):
+        SmoothRenderingConfig(True, None, 6.0, 25.0)
+    with pytest.raises(BinarizationError, match="must be null"):
+        SmoothRenderingConfig(False, 2, None, None)
+    with pytest.raises(BinarizationError, match="true or false"):
+        SmoothRenderingConfig(None, None, None, None)  # type: ignore[arg-type]
+    with pytest.raises(BinarizationError, match="between 1 and 4"):
+        SmoothRenderingConfig(True, 8, 6.0, 25.0)
+    with pytest.raises(BinarizationError, match="requires the Sauvola"):
+        BinarizationConfig(
+            BinarizationMethod.OTSU,
+            None,
+            _disabled_cleanup(),
+            SmoothRenderingConfig(True, 2, 6.0, 25.0),
+        )

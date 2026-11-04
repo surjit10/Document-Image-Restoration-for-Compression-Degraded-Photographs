@@ -19,7 +19,9 @@ from src.stages.binarization import (
     BinarizationMethod,
     CleanupConfig,
     PaddingMode,
+    SMOOTH_RENDERING_DISABLED,
     SauvolaConfig,
+    SmoothRenderingConfig,
 )
 from src.stages.geometry import GeometryConfig, PageDetectionConfig, SkewFallbackConfig
 from src.stages.illumination import (
@@ -264,5 +266,21 @@ def load_c0_config(path: str | Path) -> ClassicalPipelineConfig:
                     cleanup, "minimum_context_area", "binarization.cleanup"
                 ),
             ),
+            smooth_rendering=_smooth_rendering(binarization),
         ),
+    )
+
+
+def _smooth_rendering(binarization: dict[str, Any]) -> SmoothRenderingConfig:
+    """Optional section: absent means the display rendering is not produced."""
+
+    if "smooth_rendering" not in binarization:
+        return SMOOTH_RENDERING_DISABLED
+    section = _section(binarization, "smooth_rendering", "binarization")
+    path = "binarization.smooth_rendering"
+    return SmoothRenderingConfig(
+        enabled=_value(section, "enabled", path),
+        upscale_factor=_value(section, "upscale_factor", path),
+        edge_contrast=_value(section, "edge_contrast", path),
+        background_margin=_value(section, "background_margin", path),
     )

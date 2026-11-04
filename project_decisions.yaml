@@ -5,33 +5,49 @@ project_title: "Classical vs. Learned: A Stage-wise Comparison of Document Image
 # must never be interpreted as approval to use an arbitrary default.
 decisions:
   primary_messaging_platform:
-    value: null
-    status: required_before_platform_pilot
+    value: WhatsApp
+    status: decided
+    decided_on: "2026-10-26"
+    rationale: "All collected pairs were sent through WhatsApp image mode."
   platform_version:
     value: null
-    status: measured_during_platform_pilot
+    status: not_recorded
+    decided_on: "2026-10-26"
+    rationale: "Version was not noted at transmission time; reported as unknown."
   source_capture_device:
-    value: null
-    status: required_before_platform_pilot
+    value: "CMF by Nothing Phone 2 Pro"
+    status: decided
+    decided_on: "2026-10-26"
+    rationale: "Read from the EXIF Make/Model of the original photographs."
   receiving_device:
     value: null
-    status: required_before_platform_pilot
+    status: not_recorded
+    decided_on: "2026-10-26"
+    rationale: "WhatsApp strips EXIF from received files; device not noted."
   target_document_count:
-    value: null
+    value: 24
     allowed_range: [80, 100]
-    status: required_before_full_collection
+    status: decided_below_protocol_range
+    decided_on: "2026-10-26"
+    rationale: "Team decided to proceed with the 24 collected WhatsApp pairs; the shortfall is reported as a limitation."
   development_document_count:
-    value: null
-    status: required_before_split_generation
+    value: 8
+    status: decided
+    decided_on: "2026-10-26"
+    rationale: "8 of 24 small_print documents for development, 16 for final test (data/manifests/wa_batch_splits.csv)."
   split_random_seed:
-    value: null
-    status: required_before_split_generation
+    value: 42
+    status: decided
+    decided_on: "2026-10-26"
   tesseract_language:
-    value: null
-    status: required_before_ocr_evaluation
+    value: eng
+    status: decided
+    decided_on: "2026-10-26"
   tesseract_page_segmentation_mode:
-    value: null
+    value: 11
     status: selected_on_development_data
+    decided_on: "2026-10-26"
+    rationale: "Lowest mean CER on the 8 development documents among PSM 3, 4, 6 and 11."
   learned_inference_target:
     value: cpu
     status: decided
@@ -46,3 +62,22 @@ decisions:
     sha256: e3068c8ac7034f52411d47f08e9bb32e1de1b51d4d54e052951cce0d8bf66342
     status: tensorflow_2_20_strict_load_and_cpu_pilot_inference_verified
 
+  pipeline_parameters:
+    value: configs/c0.yaml
+    status: decided
+    decided_on: "2026-10-26"
+    rationale: "Team adopted the validated smoke-test stage parameters as the frozen research configuration."
+  registration_parameters:
+    value: configs/registration.yaml
+    status: decided
+    decided_on: "2026-10-26"
+    rationale: "ORB scale-only registration accepted all 24 pairs (inlier ratio 0.92-0.99)."
+  transcripts:
+    value: data/ground_truth/transcripts/WA_*.txt
+    status: typed_by_ai_assistant_pending_human_spot_check
+    decided_on: "2026-10-26"
+    rationale: "Typed from the original photographs; formulas use an inline plain-text convention; [UNREADABLE] used twice."
+  bootstrap:
+    value: {resamples: 1000, confidence: 0.95, seed: 42}
+    status: decided
+    decided_on: "2026-10-26"

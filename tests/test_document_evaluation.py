@@ -75,9 +75,19 @@ def test_reference_comparison_undefined_cases_keep_reasons() -> None:
     assert zero_baseline.absolute_cer_change == pytest.approx(0.25)
 
 
-def test_project_ocr_configuration_is_still_unresolved() -> None:
+def test_project_ocr_configuration_records_team_decision() -> None:
+    settings = load_ocr_settings(PROJECT_ROOT / "configs" / "ocr.yaml")
+    assert settings.tesseract.language == "eng"
+    assert settings.tesseract.page_segmentation_mode == 11
+
+
+def test_unresolved_ocr_configuration_fails_clearly(tmp_path: Path) -> None:
+    path = tmp_path / "ocr.yaml"
+    path.write_text(
+        (PROJECT_ROOT / "configs" / "ocr.yaml").read_text().replace("language: eng", "language: null")
+    )
     with pytest.raises(ConfigError, match="unresolved"):
-        load_ocr_settings(PROJECT_ROOT / "configs" / "ocr.yaml")
+        load_ocr_settings(path)
 
 
 def test_resolved_ocr_configuration_loads(tmp_path: Path) -> None:

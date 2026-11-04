@@ -1,7 +1,7 @@
 schema_version: 1
-random_seed: null
-development_split: null
-final_test_split: null
+random_seed: 42
+development_split: development
+final_test_split: final_test
 variants:
   C0:
     stage3: classical
@@ -15,4 +15,3 @@ variants:
   C34:
     stage3: learned
     stage4: learned
-

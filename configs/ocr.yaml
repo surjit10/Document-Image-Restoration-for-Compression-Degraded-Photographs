@@ -1,15 +1,16 @@
 schema_version: 1
-purpose: research_evaluation_unresolved
+purpose: team_decision_frozen_2026-10-26
 engine: tesseract
-executable: null
+# Resolved from PATH so the same file works on macOS (Homebrew) and Linux.
+executable: tesseract
 tessdata_directory: null
-language: null
-engine_mode: null
-page_segmentation_mode: null
+language: eng
+engine_mode: 1
+# PSM 11 had the lowest mean CER on the development split (vs. 3, 4 and 6).
+page_segmentation_mode: 11
 text_normalization:
   unicode_form: NFC
   preserve_case: true
   preserve_meaningful_punctuation: true
-  collapse_whitespace: null
-  strip_outer_whitespace: null
-
+  collapse_whitespace: true
+  strip_outer_whitespace: true
