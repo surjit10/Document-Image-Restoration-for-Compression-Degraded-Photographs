@@ -5,6 +5,7 @@ Run with:  .venv/bin/python -m streamlit run app/streamlit_app.py
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import sys
 
@@ -91,7 +92,13 @@ with st.sidebar:
             st.error(f"Learned model unavailable: {exc}")
         else:
             st.caption("Verified learned checkpoint(s) loaded on CPU.")
-    ocr_settings, ocr_reason = ocr_status(PROJECT_ROOT / "configs" / "ocr.yaml")
+    # DIP_OCR_CONFIG lets a machine point the demo at a local OCR config; default is configs/ocr.yaml.
+    ocr_config_path = Path(os.environ.get("DIP_OCR_CONFIG", PROJECT_ROOT / "configs" / "ocr.yaml"))
+    if not ocr_config_path.is_absolute():
+        ocr_config_path = PROJECT_ROOT / ocr_config_path
+    ocr_settings, ocr_reason = ocr_status(ocr_config_path)
+    if ocr_settings is not None and "smoke_test" in ocr_config_path.name:
+        st.caption(f"OCR config `{ocr_config_path.name}` is smoke-test only, not frozen research settings.")
     if ocr_settings is None:
         st.caption(f"OCR unavailable: {ocr_reason}")
     ground_truth = st.text_area(
@@ -150,6 +157,20 @@ for column, (stage_name, title) in zip(columns[1:], STAGE_TITLES.items()):
 total_runtime = sum(stage.runtime_ms for stage in result.stages.values())
 st.caption(f"Total pipeline runtime: {total_runtime:.0f} ms")
 
+binarization_stage = result.stages.get("binarization")
+smooth_image = (
+    binarization_stage.diagnostic_images.get("smooth_rendering")
+    if binarization_stage is not None
+    else None
+)
+if smooth_image is not None:
+    st.subheader("Smoothed rendering")
+    st.image(smooth_image, width="stretch")
+    st.caption(
+        "Anti-aliased display version of the binarization output. "
+        "OCR and all metrics use the binary output above."
+    )
+
 ocr_texts: dict[str, str] = {}
 if ocr_settings is not None and result.final_image is not None:
     st.subheader("OCR comparison")
@@ -170,13 +191,18 @@ if ocr_settings is not None and result.final_image is not None:
         if not ground_truth.strip():
             st.caption("No ground truth supplied: recognized text is shown without an accuracy claim.")
 
-downloads = st.columns(2)
+downloads = st.columns(3)
 if result.final_image is not None:
     downloads[0].download_button(
         "Download final image (PNG)", png_bytes(result.final_image),
         file_name=f"{variant_name}_final.png", mime="image/png",
     )
-downloads[1].download_button(
+if smooth_image is not None:
+    downloads[1].download_button(
+        "Download smoothed image (PNG)", png_bytes(smooth_image),
+        file_name=f"{variant_name}_smooth.png", mime="image/png",
+    )
+downloads[2].download_button(
     "Download all stage outputs (ZIP)", outputs_zip(result, ocr_texts),
     file_name=f"{variant_name}_outputs.zip", mime="application/zip",
 )

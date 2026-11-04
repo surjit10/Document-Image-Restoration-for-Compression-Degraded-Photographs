@@ -1,6 +1,6 @@
 schema_version: 1
-primary_platform: null
-target_document_count: null
+primary_platform: WhatsApp
+target_document_count: 24  # team decision 2026-10-26; below the 80-100 range, reported as a limitation
 allowed_document_count:
   minimum: 80
   maximum: 100

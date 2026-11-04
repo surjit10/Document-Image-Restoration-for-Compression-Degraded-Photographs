@@ -38,3 +38,18 @@ def test_invalid_enum_value_fails_clearly(tmp_path: Path) -> None:
     path.write_text(yaml.safe_dump(content), encoding="utf-8")
     with pytest.raises(ConfigError, match="binarization.method"):
         load_c0_config(path)
+
+
+def test_smooth_rendering_section_is_optional_and_loaded_when_present() -> None:
+    assert not load_c0_config(SMOKE_CONFIG).binarization.smooth_rendering.enabled
+    frozen = load_c0_config(PROJECT_ROOT / "configs" / "c0.yaml").binarization.smooth_rendering
+    assert frozen.enabled and frozen.upscale_factor == 2
+
+
+def test_enabled_smooth_rendering_requires_every_value(tmp_path: Path) -> None:
+    data = yaml.safe_load(SMOKE_CONFIG.read_text())
+    data["binarization"]["smooth_rendering"] = {"enabled": True, "upscale_factor": 2}
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ConfigError, match="smooth_rendering.edge_contrast"):
+        load_c0_config(path)

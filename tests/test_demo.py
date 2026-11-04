@@ -64,10 +64,16 @@ def test_unsupported_format_and_tiny_image_are_rejected() -> None:
         read_upload("tiny.png", buffer.getvalue())
 
 
-def test_only_complete_pipeline_configs_are_offered_and_ocr_reports_reason() -> None:
+def test_only_complete_pipeline_configs_are_offered_and_ocr_reports_reason(tmp_path: Path) -> None:
     configs = available_pipeline_configs(PROJECT_ROOT / "configs")
-    assert list(configs) == ["smoke_test_c0.yaml"]
+    assert list(configs) == ["c0.yaml", "smoke_test_c0.yaml"]
     settings, reason = ocr_status(PROJECT_ROOT / "configs" / "ocr.yaml")
+    assert settings is not None and reason == "available"
+    unresolved = tmp_path / "ocr.yaml"
+    unresolved.write_text(
+        (PROJECT_ROOT / "configs" / "ocr.yaml").read_text().replace("language: eng", "language: null")
+    )
+    settings, reason = ocr_status(unresolved)
     assert settings is None and "unresolved" in reason
 
 

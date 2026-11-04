@@ -132,6 +132,9 @@ def outputs_zip(result: RunResult, ocr_texts: dict[str, str]) -> bytes:
         for stage_name, stage in result.stages.items():
             if stage.image is not None:
                 archive.writestr(STAGE_FILENAMES[stage_name], png_bytes(stage.image))
+            smooth = stage.diagnostic_images.get("smooth_rendering")
+            if smooth is not None:
+                archive.writestr("04b_smooth_rendering.png", png_bytes(smooth))
         for label, text in ocr_texts.items():
             archive.writestr(f"ocr_{label}.txt", text)
     return buffer.getvalue()

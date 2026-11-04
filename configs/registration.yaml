@@ -1,12 +1,13 @@
 schema_version: 1
+purpose: team_decision_frozen_2026-10-26
 
-# Pair-registration thresholds are selected on pilot/development pairs.
-# Null values are intentional and make the registration command fail clearly.
-detector: null
-max_features: null
-ratio_test: null
-model: null
-ransac_reprojection_threshold: null
-minimum_inliers: null
-minimum_inlier_ratio: null
-aligned_border_value: null
+# Team decision 2026-10-26: WhatsApp image mode only rescales the photograph,
+# so a scale-only model is used; values adopted from the validated smoke config.
+detector: orb
+max_features: 2000
+ratio_test: 0.75
+model: scale_only
+ransac_reprojection_threshold: 3.0
+minimum_inliers: 20
+minimum_inlier_ratio: 0.5
+aligned_border_value: 255

@@ -1,0 +1,278 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage[table]{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue!50!black, citecolor=blue!50!black, urlcolor=blue!50!black}
+
+\captionsetup{font=small, labelfont=bf}
+\newcommand{\cer}{\textsc{cer}}
+\newcommand{\wer}{\textsc{wer}}
+
+\title{\textbf{Classical vs.\ Learned: A Stage-wise Comparison of Document Image Restoration for Compression-Degraded Photographs}\\[0.4em]\large Project Report --- Digital Image Processing}
+\author{Shourya Sarkar (2023112013) \and Kushal Mukherjee (2025201072) \and Surjit Mandal (2025201057)}
+\date{November 2026}
+
+\setlength{\emergencystretch}{2em}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Documents are routinely exchanged by photographing them and sending the photograph through a messaging application, which silently resizes and re-compresses the image. We built a four-stage classical restoration pipeline (geometry, illumination, compression-artifact repair, binarisation), integrated pretrained learned counterparts for the artifact-repair stage (FBCNN) and the binarisation stage (DE-GAN), and compared all configurations by downstream OCR accuracy on 24 real WhatsApp-transmitted document photographs with typed ground truth. The classical pipeline reduces the mean character error rate from 0.698 to 0.462 (paired difference $-0.237$, 95\% CI $[-0.328, -0.163]$, Wilcoxon $p = 1.2\times10^{-6}$) and improves 22 of 24 pages. Replacing classical artifact repair with FBCNN gives no measurable change in accuracy ($+0.010$, $p = 0.74$) at roughly 150 times the run time, while replacing Sauvola binarisation with DE-GAN makes recognition substantially worse ($+0.322$, $p = 2.4\times10^{-7}$). An ablation shows that geometry correction --- which on these photographs acted as deskewing, since no complete page outline was visible --- carries most of the gain, binarisation contributes a smaller but significant share, and illumination correction and artifact repair have no measurable effect on these photographs.
+\end{abstract}
+
+\section{Introduction}
+
+When a photograph is sent through a messaging application in its default image mode, a fixed processing chain is applied: the image is downscaled, re-encoded as JPEG at a reduced quality, chroma-subsampled, and stripped of metadata. These operations were designed with natural photographs in mind. Text is a different kind of signal: a character stroke is a sharp intensity edge, which is exactly the high-frequency content that JPEG quantises most coarsely. The resulting ringing, blocking and broken strokes compound the degradations already present in a hand-held photograph of a page --- perspective distortion, page curvature, uneven lighting and background clutter.
+
+This project asks two questions. First, how well can a classical digital image processing pipeline restore such photographs to a machine-readable form? Second, stage by stage, does a modern learned method do better than its classical counterpart? Following the proposal, success is measured by downstream optical character recognition (OCR) accuracy rather than pixel fidelity, since readability is the actual purpose of document restoration.
+
+\section{Dataset}
+
+\subsection{Collection}
+Twenty-four pages of printed English study material (chemistry, biology and physics textbook pages) were photographed with a CMF by Nothing Phone 2 Pro on 26 October 2026, under ordinary indoor conditions with visible tilt, page curvature, shadows, highlighter marks and background objects. Each photograph was sent through WhatsApp in standard image mode and the received media file was downloaded, giving 24 matched (original, transmitted) pairs, identified as \texttt{WA\_0001}--\texttt{WA\_0024}.
+
+Original and transmitted files were not received in matching order, so pairs were matched by content: ORB features were extracted from every original and every transmitted image, a RANSAC homography was fitted for all $24\times24$ combinations, and the assignment maximising total inliers was chosen. Every true pair had 1{,}613--2{,}654 inliers, while no wrong pairing exceeded 18, so all 24 matches are unambiguous. Registration with the project's frozen settings (ORB, scale-only model) then accepted all 24 pairs with inlier ratios of 0.92--0.99.
+
+\subsection{Ground-truth transcription}
+Every page was transcribed in full from the original photograph, preserving numbers, capitalisation and punctuation, and using \texttt{[UNREADABLE]} for the two words that could not be read. Chemical formulas and mathematics were written in a consistent inline plain-text convention (for example \texttt{H2SO4}, \texttt{10-3}, \texttt{a/b}). The transcripts total about 11{,}400 words. They were prepared with AI assistance and are recorded in the manifest as pending human verification; this is discussed under limitations.
+
+\subsection{Channel characterisation}
+Table~\ref{tab:channel} summarises the transmission channel as read from the JPEG headers. WhatsApp downscaled every image so that its long edge was at most 1600 pixels, doubled the luminance DC quantisation step (3 to 6) and roughly tripled the mean luminance quantisation step (11.5 to 35.6), which corresponds to a JPEG quality of about 70 against about 90 for the camera. Chroma subsampling stayed at 4:2:0, and files shrank by a factor of 6.1 on average.
+
+\begin{table}[H]
+\centering
+\caption{Transmission channel parameters measured from the 24 pairs.}
+\label{tab:channel}
+\begin{tabular}{lcc}
+\toprule
+ & Original (camera) & Transmitted (WhatsApp) \\
+\midrule
+Long edge (pixels) & 2177--3682 & 1286--1600 \\
+File size (KB, mean) & 1202 & 204 \\
+Luminance DC quantisation step & 3 & 6 \\
+Mean luminance quantisation step & 11.5 & 35.6 \\
+Approximate JPEG quality & $\approx 90$ & $\approx 70$ \\
+Chroma subsampling & 4:2:0 & 4:2:0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Method}
+
+\subsection{Classical pipeline}
+The pipeline applies four stages in a fixed order --- global geometry, then global photometry, then local signal quality, then the local text/background decision --- because each stage's output is a precondition for the next stage's assumptions.
+
+\begin{description}
+\item[Stage 1: Geometry correction.] The page boundary is found by Canny edge detection (thresholds 40/120), contour extraction and polygon approximation; a four-sided contour covering 20--99\% of the image defines a homography that warps the page to a fronto-parallel rectangle. If no valid quadrilateral is found, a Hough-line skew estimate (at most $\pm15^\circ$) is used as a fallback.
+\item[Stage 2: Illumination correction.] The slowly varying background is estimated by morphological closing with a kernel of seven times the estimated text scale (clipped to 11--41 pixels), smoothed, and divided out so that the background is mapped to the median of the field.
+\item[Stage 3: Compression-artifact repair.] Artifact severity is estimated from the high-frequency entries of the image's own JPEG quantisation table. A bilateral filter (diameter 5, $\sigma_\text{color}=30$, $\sigma_\text{space}=3$) is blended in along $8\times8$ block boundaries, with strength set by the severity and suppressed on strong edges so that character strokes are protected.
+\item[Stage 4: Binarisation.] Sauvola adaptive thresholding (window 15, $k=0.2$, $R=128$).
+\end{description}
+
+\subsection{Learned counterparts and experimental configurations}
+Two pretrained models were integrated in inference mode only, both on CPU:
+\begin{itemize}
+\item \textbf{FBCNN} \cite{fbcnn} for Stage 3, using the official colour checkpoint, applied in $512\times512$ tiles with 32-pixel overlap;
+\item \textbf{DE-GAN} \cite{degan} for Stage 4, using the official binarisation generator weights, applied in $256\times256$ tiles with an output threshold of 0.95.
+\end{itemize}
+Checkpoint SHA-256 digests are verified before loading. As in the proposal, one learned stage is substituted at a time: C0 (all classical), C3 (learned Stage 3), C4 (learned Stage 4) and C34 (both learned). A companion ablation removes each classical stage in turn from C0 (A1 geometry, A2 illumination, A3 artifact repair, A4 binarisation).
+
+\subsection{Evaluation}
+Each output is read by Tesseract 5.5.3 \cite{tesseract} with the LSTM engine and English model. The primary metric is the character error rate (\cer), the Levenshtein distance between the OCR text and the transcript divided by the transcript length; the word error rate (\wer) is reported as a secondary metric. Both are computed after NFC Unicode normalisation and whitespace collapsing, with case and punctuation preserved. Two reference points are computed per page: the \emph{ceiling} (OCR on the original photograph) and the \emph{baseline} (OCR on the transmitted image without restoration). Configurations are compared using paired per-page differences, with 95\% bootstrap confidence intervals (1{,}000 resamples, seed 42) and two-sided Wilcoxon signed-rank tests.
+
+The results in Section~\ref{sec:results} use Tesseract page-segmentation mode 3 on all 24 pages. Section~\ref{sec:psm} describes how the frozen evaluation setting was then chosen on a separate development split.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Overall comparison}
+Table~\ref{tab:main} and Figure~\ref{fig:summary} summarise all configurations on the 24 pages.
+
+\begin{table}[H]
+\centering
+\caption{OCR accuracy over 24 WhatsApp-transmitted pages (lower is better). ``Improved'' counts pages whose \cer{} is below the baseline. Run time is the pipeline time per page on a laptop CPU, excluding OCR.}
+\label{tab:main}
+\small
+\begin{tabular}{llccccr}
+\toprule
+ & Configuration & Mean \cer{} & 95\% CI & Mean \wer{} & Improved & Time (s) \\
+\midrule
+\multicolumn{2}{l}{Original photo (ceiling)} & 0.662 & [0.568, 0.757] & 0.770 & --- & --- \\
+\multicolumn{2}{l}{WhatsApp input (baseline)} & 0.698 & [0.610, 0.783] & 0.780 & --- & --- \\
+\midrule
+C0 & all classical & \textbf{0.462} & [0.368, 0.556] & \textbf{0.639} & \textbf{22/24} & 0.24 \\
+C3 & FBCNN artifact repair & 0.472 & [0.387, 0.563] & 0.655 & 21/24 & 35.1 \\
+C4 & DE-GAN binarisation & 0.784 & [0.706, 0.855] & 0.922 & 7/24 & 13.2 \\
+C34 & both learned & 0.778 & [0.712, 0.845] & 0.922 & 7/24 & 48.0 \\
+\midrule
+A1 & C0 without geometry & 0.625 & [0.519, 0.736] & 0.757 & 15/24 & 0.28 \\
+A2 & C0 without illumination & 0.460 & [0.365, 0.547] & 0.643 & 22/24 & 0.18 \\
+A3 & C0 without artifact repair & 0.451 & [0.367, 0.531] & 0.627 & 23/24 & 0.19 \\
+A4 & C0 without binarisation & 0.524 & [0.417, 0.630] & 0.647 & 20/24 & 0.19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/cer_summary.pdf}
+\caption{Mean \cer{} per configuration with 95\% bootstrap intervals; the dashed line marks the WhatsApp baseline. The intervals are wide because pages differ greatly in difficulty; the paired comparisons in Table~\ref{tab:paired} remove that page-to-page variation.}
+\label{fig:summary}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Paired per-page differences in \cer{} (negative means the first configuration is better).}
+\label{tab:paired}
+\begin{tabular}{lccc}
+\toprule
+Comparison & Mean $\Delta$\cer{} & 95\% CI & Wilcoxon $p$ \\
+\midrule
+C0 $-$ baseline & $-0.237$ & $[-0.328, -0.163]$ & $1.2\times10^{-6}$ \\
+Baseline $-$ ceiling & $+0.036$ & $[+0.003, +0.065]$ & $0.089$ \\
+\midrule
+C3 $-$ C0 & $+0.010$ & $[-0.010, +0.035]$ & $0.74$ \\
+C4 $-$ C0 & $+0.322$ & $[+0.264, +0.372]$ & $2.4\times10^{-7}$ \\
+C34 $-$ C0 & $+0.317$ & $[+0.268, +0.368]$ & $1.2\times10^{-7}$ \\
+\midrule
+A1 $-$ C0 (remove geometry) & $+0.163$ & $[+0.083, +0.256]$ & $0.0015$ \\
+A2 $-$ C0 (remove illumination) & $-0.002$ & $[-0.016, +0.012]$ & $0.92$ \\
+A3 $-$ C0 (remove artifact repair) & $-0.011$ & $[-0.024, +0.001]$ & $0.079$ \\
+A4 $-$ C0 (remove binarisation) & $+0.062$ & $[+0.031, +0.099]$ & $0.00032$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Findings}
+
+\paragraph{Restoration substantially improves readability.} The classical pipeline lowers mean \cer{} from 0.698 to 0.462, an average relative reduction of 33\% per page, and improves 22 of the 24 pages. The largest gain is on \texttt{WA\_0006}, a steeply angled page photographed beside a keyboard, where \cer{} falls from 1.00 (OCR returned essentially nothing usable) to 0.10 (Figure~\ref{fig:wa6}).
+
+\paragraph{The channel itself costs little; the photograph costs a lot.} The ceiling is only slightly better than the baseline (0.662 against 0.698), and the difference is not significant at the 5\% level. Most of the reading difficulty therefore comes from how the page was photographed --- tilt, curvature, shadows and clutter --- rather than from WhatsApp's compression. Restored outputs beat the untransmitted original photograph because the pipeline also corrects those capture problems, which the ceiling does not.
+
+\paragraph{Learned artifact repair matches classical, at much higher cost.} FBCNN and the quantisation-aware classical filter give statistically indistinguishable accuracy ($+0.010$, $p = 0.74$), but FBCNN takes about 35 seconds per page on CPU against 0.24 seconds, roughly 150 times longer. FBCNN also failed outright on one page (\texttt{WA\_0004}, \cer{} 1.00).
+
+\paragraph{Learned binarisation hurts.} DE-GAN raises \cer{} by 0.32 relative to Sauvola and is worse than not restoring at all on 17 of 24 pages. Figure~\ref{fig:zoom} shows why: DE-GAN thickens and merges strokes into solid shapes that the OCR engine cannot separate. DE-GAN was trained on scanned historical documents from the DIBCO benchmarks, whose stroke widths and noise differ greatly from those of a downscaled phone photograph of modern print, and it does not transfer to this domain. Unlike the classical stages, which fall back to a safe alternative when they detect a problem, DE-GAN fails silently, producing confident-looking but unreadable output.
+
+\paragraph{Geometry correction carries most of the gain --- through deskewing.} Removing geometry correction (A1) costs 0.163 \cer{}, the largest effect of any stage. Notably, the four-sided page detector found no valid page outline on any of the 24 photographs: every candidate contour was rejected on area, because the pages fill most of the frame and belong to an open book, so no complete page boundary is visible. On every page, Stage~1 therefore ran its Hough-based fallback, a pure rotation of $0^\circ$--$14^\circ$ (mean $5.2^\circ$). The entire geometry gain comes from deskewing; perspective and page curvature were never corrected, which leaves clear room for improvement. Removing binarisation (A4) costs 0.062. Removing illumination correction (A2) or artifact repair (A3) has no significant effect; if anything, A3 is marginally better than C0. On these photographs the compression artifacts are not the limiting factor for Tesseract once the page has been rectified, which is consistent with the small gap between ceiling and baseline.
+
+\subsection{Selection of the frozen OCR setting}
+\label{sec:psm}
+The page-segmentation mode was the only evaluation parameter selected from data. The 24 pages were split into 8 development and 16 final-test pages using the project's grouped split script with seed 42. On the development pages only, Tesseract modes 3, 4, 6 and 11 were compared on the baseline and on the C0, C3 and A4 outputs. Mode 11 (sparse text) gave the lowest overall mean \cer{} (0.413, against 0.539 for mode 3) and lowered the error for every configuration, including the unrestored baseline (0.520 against 0.727). Mode 11 was therefore frozen in \texttt{configs/ocr.yaml}. Because it reads unrestored pages much better, the absolute gain from restoration is expected to be smaller under this setting than in Table~\ref{tab:main}.
+
+\section{Qualitative examples}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/WA_0006_comparison.jpg}
+\caption{\texttt{WA\_0006}. From left: WhatsApp input, C0 classical, C3 FBCNN, C4 DE-GAN. Deskewing (an $11^\circ$ rotation) straightens the text lines and binarisation removes the shading; \cer{} falls from 1.00 to 0.10 (C0) and 0.11 (C3), but only to 0.31 with DE-GAN.}
+\label{fig:wa6}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/WA_0006_zoom.jpg}
+\caption{Close-up of one paragraph of \texttt{WA\_0006}: blurred, tilted WhatsApp text (top); crisp, separated characters after C0 (middle); strokes thickened and merged by DE-GAN (bottom).}
+\label{fig:zoom}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/WA_0005_comparison.jpg}
+\caption{\texttt{WA\_0005}, a dense page with formulas and subscripts. C0 lowers \cer{} from 0.36 to 0.07.}
+\label{fig:wa5}
+\end{figure}
+
+\section{Failure analysis}
+
+Two of the 24 pages were not improved by C0. The clearest case is \texttt{WA\_0022} (Figure~\ref{fig:fail}), where \cer{} rose from 0.66 to 0.72. As on every page, no page quadrilateral was found and Stage~1 applied only a $5^\circ$ deskew, so the strong perspective of this photograph remained. Binarisation then turned the cloth texture and the facing page into large black regions at the edges, which Tesseract tried to read as text. The same mechanism --- background clutter surviving into the binary image --- accounts for most of the remaining error on other pages. The obvious next improvements are a page detector that tolerates partially visible or curved page edges (so the homography path is actually used), a tighter page crop, and suppression of large connected components at the border after binarisation.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/WA_0022_failure.jpg}
+\caption{Failure case \texttt{WA\_0022}: WhatsApp input (left) and C0 output (right). The page remains skewed and the background clutter becomes black regions at the edges.}
+\label{fig:fail}
+\end{figure}
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{Small, narrow dataset.} The proposal targeted 80--100 documents across six difficulty categories plus a natural-photograph control set. We collected 24 pages, all printed textbook material; handwriting, forms, photocopies, stamps and the natural-image control are not represented, so the comparison of document versus photographic degradation (proposal objective 2) was not carried out.
+\item \textbf{Transcripts.} The ground-truth text was prepared with AI assistance and has not yet been checked line by line by a person. Formulas follow a plain-text convention that no OCR engine reproduces exactly, which raises absolute \cer{} on formula-heavy pages; this affects all configurations equally, so the comparisons remain fair.
+\item \textbf{Parameters.} The classical stage parameters were adopted from the validated development configuration rather than tuned per stage on development data. The main results use OCR mode 3; the frozen mode 11 was chosen afterwards on the development split.
+\item \textbf{Recovery fraction.} The proposal's headline metric, the share of the ceiling-to-baseline gap that restoration closes, is not reported because the ceiling and baseline are almost equal on most pages, which makes the ratio unstable (it reaches 13.9 on \texttt{WA\_0001}). The relative \cer{} reduction is reported instead.
+\item \textbf{Unrecorded metadata.} The WhatsApp app version and the receiving device were not noted and cannot be recovered from the stripped files.
+\end{itemize}
+
+\section{Conclusion}
+A classical four-stage pipeline restores WhatsApp-transmitted document photographs effectively, cutting OCR character errors by about a third in well under a second per page. Stage by stage, the learned alternatives did not justify their cost on this data: FBCNN matched the classical artifact repair at about 150 times the run time, and DE-GAN binarisation, trained on a different document domain, made recognition markedly worse. Geometry correction is by far the most valuable stage, even though it only deskewed these pages; full perspective and curvature correction is the most promising direction for further gains. For on-device or real-time use we therefore recommend the classical pipeline; learned components are only worth revisiting if they can be fine-tuned on phone-captured, platform-compressed pages such as those collected here.
+
+\section*{Reproducibility}
+All settings are frozen in \texttt{project\_decisions.yaml} and \texttt{configs/}. The comparison in Table~\ref{tab:main} is reproduced by
+\begin{verbatim}
+python scripts/07_run_experiment.py --manifest data/manifests/wa_batch.csv \
+  --base-dir . --config configs/c0.yaml --models-config configs/models.yaml \
+  --ocr-config <OCR config> --variants C0 C3 C4 C34 A1 A2 A3 A4 \
+  --output-dir outputs/runs/<name>
+\end{verbatim}
+with model checkpoints downloaded and verified by \texttt{scripts/download\_models.py}. The test suite (182 tests) passes.
+
+\begin{thebibliography}{9}
+\bibitem{fbcnn} J.~Jiang, K.~Zhang, R.~Timofte. Towards flexible blind JPEG artifacts removal. \emph{ICCV}, 2021.
+\bibitem{degan} M.~A.~Souibgui, Y.~Kessentini. DE-GAN: A conditional generative adversarial network for document enhancement. \emph{IEEE TPAMI}, 44(3):1180--1191, 2022.
+\bibitem{sauvola} J.~Sauvola, M.~Pietik\"ainen. Adaptive document image binarization. \emph{Pattern Recognition}, 33(2):225--236, 2000.
+\bibitem{canny} J.~Canny. A computational approach to edge detection. \emph{IEEE TPAMI}, 8(6):679--698, 1986.
+\bibitem{bilateral} C.~Tomasi, R.~Manduchi. Bilateral filtering for gray and color images. \emph{ICCV}, 1998.
+\bibitem{tesseract} R.~Smith. An overview of the Tesseract OCR engine. \emph{ICDAR}, 2007.
+\bibitem{orb} E.~Rublee, V.~Rabaud, K.~Konolige, G.~Bradski. ORB: An efficient alternative to SIFT or SURF. \emph{ICCV}, 2011.
+\end{thebibliography}
+
+\appendix
+\section{Per-page results}
+\begin{table}[H]
+\centering
+\small
+\caption{Per-page \cer{} for the references and the four configurations.}
+\label{tab:perpage}
+\begin{tabular}{lcccccc}
+\toprule
+Page & Ceiling & Baseline & C0 & C3 & C4 & C34 \\
+\midrule
+\texttt{WA\_0001} & 0.614 & 0.623 & \textbf{0.504} & 0.524 & 0.944 & 0.955 \\
+\texttt{WA\_0002} & 0.142 & 0.216 & 0.196 & \textbf{0.166} & 0.594 & 0.651 \\
+\texttt{WA\_0003} & 1.000 & 1.000 & 0.702 & \textbf{0.697} & 0.888 & 0.868 \\
+\texttt{WA\_0004} & 0.684 & 0.775 & \textbf{0.750} & 1.000 & 1.000 & 1.000 \\
+\texttt{WA\_0005} & 0.433 & 0.359 & \textbf{0.068} & 0.072 & 0.472 & 0.470 \\
+\texttt{WA\_0006} & 0.986 & 1.000 & \textbf{0.095} & 0.113 & 0.313 & 0.392 \\
+\texttt{WA\_0007} & 0.392 & 0.446 & \textbf{0.345} & 0.363 & 0.879 & 0.847 \\
+\texttt{WA\_0008} & 0.624 & 0.804 & \textbf{0.478} & 0.480 & 0.718 & 0.700 \\
+\texttt{WA\_0009} & 1.000 & 0.988 & 0.910 & \textbf{0.878} & 0.892 & 0.911 \\
+\texttt{WA\_0010} & 0.883 & 0.888 & 0.775 & \textbf{0.719} & 1.000 & 0.953 \\
+\texttt{WA\_0011} & 0.856 & 0.837 & 0.529 & \textbf{0.523} & 0.874 & 0.888 \\
+\texttt{WA\_0012} & 0.478 & 0.374 & 0.195 & \textbf{0.192} & 0.535 & 0.517 \\
+\texttt{WA\_0013} & 0.648 & 0.819 & \textbf{0.503} & \textbf{0.503} & 0.878 & 0.827 \\
+\texttt{WA\_0014} & 0.297 & 0.372 & 0.219 & \textbf{0.214} & 0.519 & 0.543 \\
+\texttt{WA\_0015} & 0.611 & 0.716 & 0.652 & \textbf{0.605} & 0.900 & 0.920 \\
+\texttt{WA\_0016} & 0.919 & 0.904 & \textbf{0.512} & 0.550 & 0.804 & 0.825 \\
+\texttt{WA\_0017} & 0.415 & 0.425 & \textbf{0.430} & 0.451 & 0.686 & 0.655 \\
+\texttt{WA\_0018} & 0.837 & 0.823 & 0.534 & \textbf{0.509} & 0.770 & 0.719 \\
+\texttt{WA\_0019} & 0.371 & 0.584 & \textbf{0.157} & 0.189 & 0.647 & 0.595 \\
+\texttt{WA\_0020} & 0.659 & 0.640 & \textbf{0.320} & 0.354 & 0.766 & 0.752 \\
+\texttt{WA\_0021} & 0.932 & 0.953 & 0.482 & \textbf{0.427} & 0.917 & 0.891 \\
+\texttt{WA\_0022} & 0.653 & 0.660 & \textbf{0.719} & 0.723 & 0.891 & 0.862 \\
+\texttt{WA\_0023} & 0.673 & 0.812 & \textbf{0.615} & 0.673 & 0.922 & 1.000 \\
+\texttt{WA\_0024} & 0.791 & 0.746 & \textbf{0.393} & 0.396 & 1.000 & 0.943 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

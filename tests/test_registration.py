@@ -110,9 +110,15 @@ def test_configuration_is_validated() -> None:
         RegistrationConfig(FeatureDetector.ORB, 100, 1.0, RegistrationModel.SCALE_ONLY, 3.0, 3, 0.5)
 
 
-def test_unresolved_project_configuration_fails_clearly() -> None:
+def test_unresolved_configuration_fails_clearly(tmp_path: Path) -> None:
+    unresolved = tmp_path / "registration.yaml"
+    unresolved.write_text(
+        (PROJECT_ROOT / "configs" / "registration.yaml").read_text().replace("max_features: 2000", "max_features: null")
+    )
     with pytest.raises(ConfigError, match="unresolved"):
-        load_registration_config(PROJECT_ROOT / "configs" / "registration.yaml")
+        load_registration_config(unresolved)
+    decided, _ = load_registration_config(PROJECT_ROOT / "configs" / "registration.yaml")
+    assert decided.model == RegistrationModel.SCALE_ONLY
     config, border = load_registration_config(
         PROJECT_ROOT / "configs" / "smoke_test_registration.yaml"
     )
