@@ -30,6 +30,7 @@ learned = [
     "tensorflow-cpu>=2.20,<2.21; platform_system == 'Linux' and platform_machine == 'x86_64'",
 ]
 ocr = ["pytesseract>=0.3.10"]
+smartdoc = ["rapidfuzz>=3"]
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -1,0 +1,18 @@
+schema_version: 1
+purpose: smartdoc_qa_sensitivity_analysis_page_segmentation_mode_3
+# Identical to configs/ocr.yaml except page_segmentation_mode (11 -> 3). PSM 3 is
+# Tesseract's automatic full-page segmentation, the natural mode for whole-page
+# documents and receipts. It is declared before any SmartDoc-QA result was seen
+# and is reported alongside, not instead of, the frozen PSM 11 setting.
+engine: tesseract
+executable: tesseract
+tessdata_directory: null
+language: eng
+engine_mode: 1
+page_segmentation_mode: 3
+text_normalization:
+  unicode_form: NFC
+  preserve_case: true
+  preserve_meaningful_punctuation: true
+  collapse_whitespace: true
+  strip_outer_whitespace: true
