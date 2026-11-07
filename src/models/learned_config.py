@@ -10,6 +10,9 @@ from src.core.config import ConfigError, load_yaml_config
 from src.pipeline.runner import LearnedStages
 
 
+SUPPORTED_DEVICES = ("cpu", "cuda")
+
+
 def _section(mapping: dict[str, Any], key: str, path: str) -> dict[str, Any]:
     value = mapping.get(key)
     if not isinstance(value, dict):
@@ -51,8 +54,11 @@ class FBCNNSettings:
     tile_overlap: int
 
     def __post_init__(self) -> None:
-        if self.device != "cpu":
-            raise ConfigError("stage3.inference.device must be 'cpu' for the decided target")
+        if self.device not in SUPPORTED_DEVICES:
+            raise ConfigError(
+                "stage3.inference.device must be 'cpu' (decided, reproducible target) "
+                "or 'cuda' (GPU execution, configs/models_gpu.yaml)"
+            )
         if self.tile_size < 8 or self.tile_size % 8:
             raise ConfigError("stage3.inference.tile_size must be a positive multiple of 8")
         if self.tile_overlap < 0 or self.tile_overlap * 2 >= self.tile_size:
@@ -71,8 +77,11 @@ class DeganSettings:
     biggest_layer: int
 
     def __post_init__(self) -> None:
-        if self.device != "cpu":
-            raise ConfigError("stage4.inference.device must be 'cpu' for the decided target")
+        if self.device not in SUPPORTED_DEVICES:
+            raise ConfigError(
+                "stage4.inference.device must be 'cpu' (decided, reproducible target) "
+                "or 'cuda' (GPU execution, configs/models_gpu.yaml)"
+            )
         if self.tile_size != 256:
             raise ConfigError("stage4.inference.tile_size must be 256 to match official DE-GAN inference")
         if self.padding_value != 1.0:

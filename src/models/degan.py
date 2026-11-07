@@ -15,6 +15,12 @@ from src.models.checkpoints import ModelLoadError, verify_sha256
 from src.models.learned_config import DeganSettings
 
 
+def _tf_device(device: str) -> str:
+    """Map the project device name to a TensorFlow device string."""
+
+    return "/GPU:0" if device == "cuda" else "/CPU:0"
+
+
 def padded_size(length: int, tile_size: int = 256) -> int:
     """Match the official DE-GAN padding rule, including an extra exact-size tile."""
 
@@ -81,7 +87,7 @@ class DeganBinarizationAdapter:
             import tensorflow as tf
         except ImportError as exc:
             raise ModelLoadError("TensorFlow is required for DE-GAN inference") from exc
-        with tf.device("/CPU:0"):
+        with tf.device(_tf_device(settings.device)):
             model = build_degan_generator(tf, biggest_layer=settings.biggest_layer)
             try:
                 model.load_weights(settings.checkpoint_path)
@@ -122,7 +128,7 @@ class DeganBinarizationAdapter:
         padded[:height, :width] = normalized
         prediction = np.empty((padded_height, padded_width), dtype=np.float32)
         tile_count = 0
-        with self._tf.device("/CPU:0"):
+        with self._tf.device(_tf_device(self.settings.device)):
             for y in range(0, padded_height, size):
                 for x in range(0, padded_width, size):
                     tile = padded[y:y + size, x:x + size, None][None, ...]

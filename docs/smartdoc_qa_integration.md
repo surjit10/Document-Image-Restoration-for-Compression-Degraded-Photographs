@@ -150,3 +150,8 @@ a shadow): +0.026 [-0.039, +0.105].
 
 Not established: results at native resolution, results for C3/C4/C34 and the
 ablations on this dataset (never run), results for the remaining 3,260 images.
+
+## 7. Superseded for definitive results
+
+The 2048 px runs in this document are **preliminary, resource-constrained** experiments (2 GiB login-node limit). The definitive native-resolution evaluation, including the simulated-WhatsApp condition, C3/C4/C34, A1–A4 and the resolution-matched control, is in
+`docs/smartdoc_qa_complete_experimental_results.md`. The preliminary records are preserved unchanged under `outputs/smartdoc_qa/preliminary_2048px/`.
