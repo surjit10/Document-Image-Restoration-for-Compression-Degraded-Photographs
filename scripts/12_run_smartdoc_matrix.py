@@ -58,6 +58,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--ocr-sensitivity", type=Path, default=Path("configs/smartdoc_ocr_psm3.yaml"))
     p.add_argument("--sensitivity-ids", type=Path, help="JSON list/selection.json of image ids that also get PSM 3")
     p.add_argument("--save-image-ids", type=Path, help="JSON list/selection.json of image ids whose images are saved")
+    p.add_argument("--variants", nargs="+", help="subset of the group's variants (default: all of the group)")
+    p.add_argument("--sensitivity-all", action="store_true", help="score the secondary OCR configuration on every image")
+    p.add_argument("--offset", type=int, default=0, help="skip the first N images of the shuffled order (before --limit)")
+    p.add_argument("--reverse", action="store_true",
+                   help="process the selected images in reverse order (a second job can help an unfinished one; finished records are skipped)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--shard", default="0/1", help="i/n: process images with index %% n == i")
     p.add_argument("--limit", type=int, help="process only the first N images (of this shard)")
@@ -119,13 +124,24 @@ def main() -> int:
     order = np.random.default_rng(args.seed).permutation(len(rows))  # same order as the earlier 1,000-image run
     rows = [rows[int(i)] for i in order]
     rows = [r for k, r in enumerate(rows) if k % shard_count == shard_index]
+    if args.offset:
+        rows = rows[args.offset:]
     if args.limit:
         rows = rows[: args.limit]
+    if args.reverse:
+        rows = rows[::-1]
 
     ocr_configs = {"psm11": str(args.ocr_primary), "psm3": str(args.ocr_sensitivity)}
     for path in ocr_configs.values():
         resolve_tesseract_executable(load_ocr_settings(path).tesseract.executable)
     sensitivity = load_id_list(args.sensitivity_ids)
+    if args.sensitivity_all:
+        sensitivity = {r["image_id"] for r in rows}
+    variants = list(args.variants) if args.variants else list(GROUPS[args.group])
+    unknown = set(variants) - set(GROUPS[args.group])
+    if unknown:
+        log.error("variants %s are not in group %s", sorted(unknown), args.group)
+        return 1
     save_ids = load_id_list(args.save_image_ids)
 
     meta = environment_record(args)
@@ -133,14 +149,14 @@ def main() -> int:
     meta["started"] = time.strftime("%Y-%m-%d %H:%M:%S")
     (out / f"run_meta_{tag}.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     log.info("group=%s variants=%s conditions=%s images=%d workers=%d gpu=%s",
-             args.group, GROUPS[args.group], args.conditions, len(rows), args.workers, args.use_gpu)
+             args.group, variants, args.conditions, len(rows), args.workers, args.use_gpu)
 
     tasks = []
     for row in rows:  # both conditions of an image are adjacent so partial runs stay balanced
         for condition in args.conditions:
             tasks.append({
                 "row": row, "condition": condition, "group": args.group,
-                "variants": list(GROUPS[args.group]), "score_baseline": args.group == "classical",
+                "variants": variants, "score_baseline": args.group in ("classical", "explore"),
                 "dataset_root": str(root), "sim_root": str(args.sim_root), "output_dir": str(out),
                 "pipeline_config": str(args.pipeline_config),
                 "models_config": str(args.models_config) if args.models_config else None,

@@ -44,7 +44,7 @@ from src.dataset.smartdoc_qa import load_transcript
 from src.evaluation.ocr_config import OcrSettings, load_ocr_settings
 from src.evaluation.smartdoc_experiment import BASELINE, _score, prepare_capture
 from src.pipeline.c0_configuration import load_c0_config
-from src.pipeline.runner import STANDARD_VARIANTS, StageCache, json_compatible, run_variants
+from src.pipeline.runner import STANDARD_VARIANTS, StageCache, StageChoice, Variant, json_compatible, run_variants
 
 CAPTURE_ONLY = "capture_only"
 SIM_WHATSAPP = "sim_whatsapp_2026"
@@ -57,7 +57,12 @@ SIM_PRESET = {SIM_WHATSAPP: "whatsapp_2026"}
 GROUPS = {
     "classical": ("C0", "A1", "A2", "A3", "A4"),
     "learned": ("C3", "C4", "C34"),
+    # Exploratory group (added after seeing that removing illumination and/or binarisation helped at ~1,600 px):
+    # A24 = geometry + artifact repair only (illumination and binarisation removed).
+    "explore": ("C0", "A2", "A4", "A24"),
 }
+ALL_VARIANTS = {**STANDARD_VARIANTS,
+                "A24": Variant("A24", StageChoice.CLASSICAL, StageChoice.REMOVED, StageChoice.CLASSICAL, StageChoice.REMOVED)}
 NATIVE_RESOLUTION = 0  # no working-resolution cap (the earlier 2048 px cap was a 2 GiB-memory workaround)
 
 
@@ -231,7 +236,7 @@ def _worker_resources(task: dict[str, Any]) -> dict[str, Any]:
     key = json.dumps([task["pipeline_config"], task["models_config"], task["variants"],
                       sorted(task["ocr_configs"].items())], sort_keys=True)
     if _STATE.get("key") != key:
-        variants = [STANDARD_VARIANTS[name] for name in task["variants"]]
+        variants = [ALL_VARIANTS[name] for name in task["variants"]]
         learned = None
         if task["models_config"]:
             from src.models.learned_config import load_learned_stages
@@ -398,4 +403,4 @@ class MatrixPlan:
 
     @property
     def score_baseline(self) -> bool:
-        return self.group == "classical"
+        return self.group in ("classical", "explore")

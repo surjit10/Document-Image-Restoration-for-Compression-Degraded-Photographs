@@ -29,9 +29,11 @@ def _capture(path: Path, size=(3264, 2448)):
 
 def test_group_definitions_match_repository_variants():
     # The matrix groups must cover exactly the standard variants, once each.
-    flat = [v for variants in matrix.GROUPS.values() for v in variants]
+    # (the exploratory group re-uses standard variants and adds A24; it is outside the required matrix)
+    flat = [v for name, variants in matrix.GROUPS.items() if name != "explore" for v in variants]
     assert sorted(flat) == sorted(set(STANDARD_VARIANTS) - set())
     assert len(flat) == len(set(flat))
+    assert set(matrix.GROUPS["explore"]) <= set(matrix.ALL_VARIANTS)
 
 
 def test_condition_b_uses_the_project_simulator_and_records_its_effects(tmp_path):

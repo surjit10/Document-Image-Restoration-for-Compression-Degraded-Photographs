@@ -61,10 +61,21 @@ class GeometryConfig:
     page: PageDetectionConfig
     skew: SkewFallbackConfig
     border_value: int
+    # Optional resolution normalisation (None = the frozen behaviour, bit-identical). When set and the
+    # input's long edge exceeds it, the stage works at this long edge: the page is detected on the
+    # downscaled copy first and on the full-resolution image as a second attempt, and the output
+    # (and ``source_to_canonical``, which maps full-resolution source pixels) is at the working scale.
+    working_long_edge: int | None = None
+    # Optional graceful degradation (False = the frozen behaviour: report a failure). When True and neither
+    # a page outline nor a skew angle is found, the image passes on unrotated with status FALLBACK and
+    # ``diagnostics["identity_fallback"] = True`` so that such images can be counted as failures afterwards.
+    identity_fallback: bool = False
 
     def __post_init__(self) -> None:
         if not 0 <= self.border_value <= 255:
             raise GeometryError("border_value must be between 0 and 255")
+        if self.working_long_edge is not None and self.working_long_edge < 200:
+            raise GeometryError("working_long_edge must be at least 200 pixels or null")
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,6 +280,9 @@ def deskew_transform(
 def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
     """Rectify a detected page or return a declared skew fallback."""
 
+    if config.working_long_edge is not None and max(image.shape[:2]) > config.working_long_edge:
+        return _process_geometry_multiscale(image, config)
+
     started = perf_counter()
     detection = detect_page_quadrilateral(image, config.page)
     if detection.succeeded:
@@ -290,6 +304,16 @@ def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
         )
 
     angle, skew_diagnostics = estimate_skew_angle(image, config.page, config.skew)
+    if angle is None and config.identity_fallback:
+        return StageResult(
+            image=image.copy(),
+            status=StageStatus.FALLBACK,
+            method=StageMethod.CLASSICAL,
+            runtime_ms=(perf_counter() - started) * 1000.0,
+            warnings=[detection.reason, "skew_fallback_unavailable", "identity_fallback"],
+            diagnostics={**detection.diagnostics, **skew_diagnostics, "identity_fallback": True,
+                         "source_to_canonical": np.eye(3).tolist()},
+        )
     if angle is None:
         return StageResult(
             image=None,
@@ -315,3 +339,85 @@ def process_geometry(image: np.ndarray, config: GeometryConfig) -> StageResult:
         },
     )
 
+
+
+def _process_geometry_multiscale(image: np.ndarray, config: GeometryConfig) -> StageResult:
+    """Scale-normalised geometry: output at ``working_long_edge``, detection at both scales.
+
+    Order of attempts (the first that succeeds wins): page quadrilateral on the working-scale copy,
+    page quadrilateral on the full-resolution image, Hough skew on the full-resolution image, Hough
+    skew on the working-scale copy. The frozen detection parameters are unchanged.
+    """
+
+    started = perf_counter()
+    validate_image_array(image)
+    height, width = image.shape[:2]
+    scale = config.working_long_edge / float(max(height, width))
+    small_width = max(2, int(round(width * scale)))
+    small_height = max(2, int(round(height * scale)))
+    small = cv2.resize(image, (small_width, small_height), interpolation=cv2.INTER_AREA)
+    sx, sy = small_width / width, small_height / height
+    to_small = np.diag([sx, sy, 1.0])
+    base = {"working_long_edge": config.working_long_edge, "working_scale": scale,
+            "working_shape": [small_height, small_width]}
+
+    corners = None
+    reasons: list[str] = []
+    diag: dict[str, Any] = {}
+    for where, source in (("working", small), ("native", image)):
+        detection = detect_page_quadrilateral(source, config.page)
+        reasons.append(f"{where}:{detection.reason}")
+        if detection.succeeded:
+            assert detection.corners is not None
+            corners = detection.corners * (np.array([1.0, 1.0]) if where == "working" else np.array([sx, sy]))
+            diag = {**detection.diagnostics, "detected_at": where}
+            break
+
+    if corners is not None:
+        output, homography = rectify_page(small, corners, border_value=config.border_value)
+        source_to_canonical = homography @ to_small
+        return StageResult(
+            image=output,
+            status=StageStatus.SUCCESS,
+            method=StageMethod.CLASSICAL,
+            runtime_ms=(perf_counter() - started) * 1000.0,
+            diagnostics={**diag, **base, "homography": homography.tolist(),
+                         "source_to_canonical": source_to_canonical.tolist(),
+                         "corners": corners.tolist()},
+        )
+
+    skew_diag: dict[str, Any] = {}
+    angle = None
+    for where, source in (("native", image), ("working", small)):
+        angle, skew_diag = estimate_skew_angle(source, config.page, config.skew)
+        if angle is not None:
+            skew_diag = {**skew_diag, "skew_estimated_at": where}
+            break
+    if angle is None and config.identity_fallback:
+        return StageResult(
+            image=small.copy(),
+            status=StageStatus.FALLBACK,
+            method=StageMethod.CLASSICAL,
+            runtime_ms=(perf_counter() - started) * 1000.0,
+            warnings=[*reasons, "skew_fallback_unavailable", "identity_fallback"],
+            diagnostics={**base, **skew_diag, "identity_fallback": True,
+                         "source_to_canonical": to_small.tolist()},
+        )
+    if angle is None:
+        return StageResult(
+            image=None,
+            status=StageStatus.FAILED,
+            method=StageMethod.CLASSICAL,
+            runtime_ms=(perf_counter() - started) * 1000.0,
+            warnings=[*reasons, "skew_fallback_unavailable"],
+            diagnostics={**base, **skew_diag},
+        )
+    source_to_canonical = deskew_transform(small.shape[:2], angle) @ to_small
+    return StageResult(
+        image=deskew_image(small, angle, border_value=config.border_value),
+        status=StageStatus.FALLBACK,
+        method=StageMethod.CLASSICAL,
+        runtime_ms=(perf_counter() - started) * 1000.0,
+        warnings=reasons,
+        diagnostics={**skew_diag, **base, "source_to_canonical": source_to_canonical.tolist()},
+    )

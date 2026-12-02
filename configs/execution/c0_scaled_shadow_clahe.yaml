@@ -1,0 +1,88 @@
+schema_version: 1
+purpose: team_decision_frozen_2026-10-26_classical_pipeline_scale_normalised_geometry_median_shadow_removal_kernel_151_clahe_experimental
+
+geometry:
+  page_detection:
+    blur_kernel_size: 3
+    canny_low: 40
+    canny_high: 120
+    polygon_epsilon_ratio: 0.02
+    min_page_area_ratio: 0.20
+    max_page_area_ratio: 0.99
+  skew_fallback:
+    hough_threshold: 25
+    min_line_length_ratio: 0.20
+    max_line_gap_ratio: 0.03
+    max_abs_angle_degrees: 15.0
+  border_value: 255
+  working_long_edge: 1600
+  identity_fallback: true
+
+illumination:
+  polarity_mode: auto
+  background_method: median
+  kernel_selection_mode: text_scale
+  fixed_background_kernel_size: null
+  text_scale_multiplier: 7.0
+  minimum_background_kernel_size: 11
+  maximum_background_kernel_size: 151
+  smoothing_kernel_size: 9
+  minimum_background_value: 1.0
+  target_mode: field_median
+  fixed_target_background: null
+  maximum_clipping_fraction: 0.25
+  clahe_enabled: true
+  clahe_clip_limit: 2.0
+  clahe_tile_grid_size: [8, 8]
+
+artifact_evidence:
+  severity:
+    high_frequency_positions:
+      - [7, 7]
+      - [7, 6]
+      - [6, 7]
+      - [6, 6]
+  jpeg_block_size: 8
+  source_boundary_width: 1
+  destination_neighborhood_radius: 1
+
+artifact_filter:
+  severity_mapping:
+    mode: linear_clipped
+    lower_bound: 10.0
+    upper_bound: 110.0
+    fixed_strength: null
+  bilateral_diameter: 5
+  bilateral_sigma_color: 30.0
+  bilateral_sigma_space: 3.0
+  sobel_kernel_size: 3
+  edge_scale: 500.0
+  edge_protection_power: 2.0
+  maximum_blend_strength: 0.8
+  metadata_free_strength: 0.1
+
+binarization:
+  method: sauvola
+  sauvola:
+    window_size: 15
+    k: 0.2
+    dynamic_range: 128.0
+    padding_mode: reflect
+  cleanup:
+    enabled: false
+    maximum_noise_area: null
+    maximum_noise_width: null
+    maximum_noise_height: null
+    context_radius: null
+    minimum_context_area: null
+  # EXECUTION OPTIMISATION for native-resolution SmartDoc-QA runs (identical to
+  # configs/c0.yaml in every other value). The smooth rendering is display-only:
+  # it is saved as a diagnostic image and never enters OCR or any metric. At 12 MP
+  # it needs ~4.7 GB and ~35-60% of the binarization time, so it is disabled here.
+  # Equivalence of the binary output is verified in tests/test_smartdoc_matrix.py
+  # and scripts/17_validate_native_equivalence.py.
+  smooth_rendering:
+    enabled: false
+    upscale_factor: null
+    edge_contrast: null
+    background_margin: null

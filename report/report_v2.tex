@@ -1,0 +1,524 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage[table]{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue!50!black, citecolor=blue!50!black, urlcolor=blue!50!black}
+
+\captionsetup{font=small, labelfont=bf}
+\newcommand{\cer}{\textsc{cer}}
+\newcommand{\wer}{\textsc{wer}}
+\newcommand{\psm}{\textsc{psm}}
+
+\title{\textbf{Classical vs.\ Learned: A Stage-wise Comparison of Document Image Restoration for Compression-Degraded Photographs}\\[0.4em]\large Project Report --- Digital Image Processing}
+\author{Shourya Sarkar (2023112013) \and Kushal Mukherjee (2025201072) \and Surjit Mandal (2025201057)}
+\date{December 2026\\[0.6em]\small Code: \url{https://github.com/surjit10/Document-Image-Restoration-for-Compression-Degraded-Photographs}}
+
+\setlength{\emergencystretch}{2em}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Documents are routinely exchanged by photographing them and sending the photograph through a messaging application, which silently resizes and re-compresses the image. We built a four-stage classical restoration pipeline (geometry, illumination, compression-artifact repair, binarisation), integrated pretrained learned counterparts for the artifact-repair stage (FBCNN) and the binarisation stage (DE-GAN), and compared every configuration by downstream OCR accuracy in three experiments: 24 real WhatsApp-transmitted document photographs (with a held-out test split of 16 pages), the same 24 pages under two harsher simulated channels, and all 4{,}260 captures of the public SmartDoc-QA dataset at native resolution, with and without a simulated WhatsApp channel calibrated on our real pairs. On the held-out WhatsApp pages the frozen classical pipeline lowers the mean character error rate from 0.537 to 0.382 (paired difference $-0.155$, 95\% CI $[-0.245, -0.080]$) and improves 15 of 16 pages; on SmartDoc-QA it lowers \cer{} in every condition (e.g.\ $-0.072$ $[-0.099, -0.046]$ on 3{,}551 simulated-WhatsApp images). Learned artifact repair (FBCNN) matches the classical stage, with a small, consistent advantage only where real quantisation damage exists, at roughly 130 times the CPU run time. Learned binarisation (DE-GAN) makes recognition markedly worse in every experiment run with the primary OCR setting. On these data, WhatsApp's JPEG compression itself costs little; capture conditions and resolution dominate, and geometry correction is the most valuable classical stage on real phone photographs. A final, clearly exploratory study on SmartDoc-QA shows that most of the remaining weakness lies in resolution-dependent pixel-scale parameters: working at the 1{,}600-pixel scale the parameters were chosen for, removing the illumination stage and using a larger Sauvola window lowers \cer{} by a further $0.214$ $[-0.262,-0.167]$ on native captures and $0.158$ $[-0.185,-0.132]$ on simulated-WhatsApp images relative to the frozen pipeline, on all 4{,}260 images and, on 1{,}500 images, under a second OCR setting.
+\end{abstract}
+
+\section{Introduction}
+
+When a photograph is sent through a messaging application in its default image mode, a fixed processing chain is applied: the image is downscaled, re-encoded as JPEG at a reduced quality, chroma-subsampled, and stripped of metadata. These operations were designed with natural photographs in mind. Text is a different kind of signal: a character stroke is a sharp intensity edge, which is exactly the high-frequency content that JPEG quantises most coarsely. The resulting ringing, blocking and broken strokes compound the degradations already present in a hand-held photograph of a page --- perspective distortion, page curvature, uneven lighting and background clutter.
+
+This project asks two questions. First, how well can a classical digital image processing pipeline restore such photographs to a machine-readable form? Second, stage by stage, does a modern learned method do better than its classical counterpart? Following the proposal, success is measured by downstream optical character recognition (OCR) accuracy rather than pixel fidelity, since readability is the actual purpose of document restoration.
+
+We answer both questions with three experiments that share one pipeline, one frozen configuration and one evaluation harness, followed by an exploratory section that asks how far the remaining errors can be reduced:
+\begin{enumerate}
+\item \textbf{Real WhatsApp pairs} (Section~\ref{sec:exp1}): 24 pages photographed and actually sent through WhatsApp; the evaluation setting is selected on 8 development pages and the result is reported on 16 held-out pages.
+\item \textbf{Harsher simulated channels} (Section~\ref{sec:exp2}): the same 24 originals passed through two stronger compression presets of our channel simulator.
+\item \textbf{SmartDoc-QA at scale} (Section~\ref{sec:exp3}): all 4{,}260 captures of a public dataset of 30 documents photographed by two phones under controlled distortions, evaluated as captured, after a simulated WhatsApp channel, and under a resize-only control that separates downscaling from compression.
+\item \textbf{Improving the pipeline on SmartDoc-QA} (Section~\ref{sec:improve}): an exploratory study, labelled as such, of scale-normalised geometry, illumination and binarisation settings.
+\end{enumerate}
+
+\section{Data}
+
+\subsection{Real WhatsApp pairs}
+Twenty-four pages of printed English study material (chemistry, biology and physics textbook pages) were photographed with a CMF by Nothing Phone 2 Pro on 26 October 2026, under ordinary indoor conditions with visible tilt, page curvature, shadows, highlighter marks and background objects. Each photograph was sent through WhatsApp in standard image mode and the received media file was downloaded, giving 24 matched (original, transmitted) pairs, \texttt{WA\_0001}--\texttt{WA\_0024}.
+
+Original and transmitted files were not received in matching order, so pairs were matched by content: ORB features were extracted from every original and every transmitted image, a RANSAC homography was fitted for all $24\times24$ combinations, and the assignment maximising total inliers was chosen. Every true pair had 1{,}613--2{,}654 inliers, while no wrong pairing exceeded 18, so all 24 matches are unambiguous. Registration with the project's frozen settings (ORB, scale-only model) then accepted all 24 pairs with inlier ratios of 0.92--0.99. The pages were split into 8 development and 16 final-test pages with the project's grouped split script (seed 42).
+
+Every page was transcribed in full from the original photograph, preserving numbers, capitalisation and punctuation, and using \texttt{[UNREADABLE]} for the two words that could not be read. Chemical formulas and mathematics were written in a consistent inline plain-text convention (for example \texttt{H2SO4}, \texttt{10-3}, \texttt{a/b}). The transcripts total about 11{,}400 words.
+
+\subsection{Channel characterisation and simulator}
+Table~\ref{tab:channel} summarises the WhatsApp channel as read from the JPEG headers of the 24 pairs. WhatsApp downscaled every image so that its long edge was at most 1600 pixels, doubled the luminance DC quantisation step (3 to 6) and roughly tripled the mean luminance quantisation step (11.5 to 35.6), which corresponds to a JPEG quality of about 70 against about 90 for the camera. Chroma subsampling stayed at 4:2:0, and files shrank by a factor of 6.1 on average.
+
+\begin{table}[H]
+\centering
+\caption{WhatsApp channel parameters measured from the 24 real pairs.}
+\label{tab:channel}
+\begin{tabular}{lcc}
+\toprule
+ & Original (camera) & Transmitted (WhatsApp) \\
+\midrule
+Long edge (pixels) & 2177--3682 & 1286--1600 \\
+File size (KB, mean) & 1202 & 204 \\
+Luminance DC quantisation step & 3 & 6 \\
+Mean luminance quantisation step & 11.5 & 35.6 \\
+Approximate JPEG quality & $\approx 90$ & $\approx 70$ \\
+Chroma subsampling & 4:2:0 & 4:2:0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+From these measurements we built a channel simulator (\texttt{src/dataset/channel\_simulator.py}). Its \texttt{whatsapp\_2026} preset reproduces the measured transform: long edge scaled to 1600 pixels (Lanczos), JPEG re-encoding with the exact measured quantisation table, 4:2:0 chroma subsampling and removal of all metadata. Two stronger presets, \texttt{harsh} (long edge 1024, quality 35) and \texttt{severe} (long edge 800, quality 20), represent heavier compression than WhatsApp currently applies.
+
+\subsection{SmartDoc-QA}
+SmartDoc-QA \cite{smartdoc} contains 30 paper documents (10 contemporary documents, 10 old administrative letters and 10 receipts) photographed with a Samsung Galaxy S4 ($4128\times3096$) and a Nokia Lumia 920 ($3264\times2448$) under controlled lighting (L1--L5), viewing angle, motion blur and out-of-focus blur: 2{,}130 captures per phone, 4{,}260 in total. The receipts are French; the dataset README does not state the language, so this was inferred from the transcriptions. The only ground truth is the manually keyed transcript of each document. The dataset has no transmitted counterparts, so the simulated \texttt{whatsapp\_2026} channel was applied to every capture; all 4{,}260 simulated files were checked to carry the preset's quantisation table, expected size and 4:2:0 subsampling. Nothing in this dataset was sent through the WhatsApp application.
+
+Every capture shows a portrait page turned by a quarter turn (the phone was held in landscape) although its EXIF orientation tag is 1. All images, in every condition and for the unrestored baseline as well as for every restoration, were therefore treated as having EXIF orientation 6 (rotated $90^\circ$ clockwise) before any processing; without this, neither the pipeline's $\pm15^\circ$ skew fallback nor Tesseract could read the pages. The direction was checked empirically on eight captures.
+
+\section{Method}
+
+\subsection{Classical pipeline}
+The pipeline applies four stages in a fixed order --- global geometry, then global photometry, then local signal quality, then the local text/background decision --- because each stage's output is a precondition for the next stage's assumptions.
+
+\begin{description}
+\item[Stage 1: Geometry correction.] The page boundary is found by Canny edge detection (thresholds 40/120), contour extraction and polygon approximation; a four-sided contour covering 20--99\% of the image defines a homography, estimated and applied by our own DLT and inverse bilinear warping code, that maps the page to a fronto-parallel rectangle. If no valid quadrilateral is found, a Hough-line skew estimate (at most $\pm15^\circ$) is used as a fallback. If neither succeeds the pipeline reports a failure rather than guessing.
+\item[Stage 2: Illumination correction.] The slowly varying background is estimated by morphological closing with a kernel of seven times the estimated text scale (clipped to 11--41 pixels), smoothed, and divided out so that the background is mapped to the median of the field.
+\item[Stage 3: Compression-artifact repair.] Artifact severity is estimated from the high-frequency entries of the image's own JPEG quantisation table. A bilateral filter (diameter 5, $\sigma_\text{color}=30$, $\sigma_\text{space}=3$) is blended in along $8\times8$ block boundaries, with strength set by the severity and suppressed on strong edges so that character strokes are protected.
+\item[Stage 4: Binarisation.] Sauvola adaptive thresholding \cite{sauvola} (window 15, $k=0.2$, $R=128$), implemented with integral images.
+\end{description}
+All stage parameters of this \emph{frozen} pipeline are fixed in \texttt{configs/c0.yaml}; none was tuned on the test pages or on SmartDoc-QA. The exploratory variants of Section~\ref{sec:improve} are separate configurations and are labelled as such.
+
+\subsection{Learned counterparts and experimental configurations}
+Two pretrained models were integrated in inference mode only:
+\begin{itemize}
+\item \textbf{FBCNN} \cite{fbcnn} for Stage 3, using the official colour checkpoint, applied in $512\times512$ tiles with 32-pixel overlap;
+\item \textbf{DE-GAN} \cite{degan} for Stage 4, using the official binarisation generator weights, applied in $256\times256$ tiles with an output threshold of 0.95.
+\end{itemize}
+Checkpoint SHA-256 digests are verified before loading. As in the proposal, one learned stage is substituted at a time: C0 (all classical), C3 (learned Stage 3), C4 (learned Stage 4) and C34 (both learned). A companion ablation removes each classical stage in turn from C0 (A1 geometry, A2 illumination, A3 artifact repair, A4 binarisation). The WhatsApp experiments ran on a laptop CPU. The SmartDoc-QA experiments ran on a university Slurm cluster, with the learned models on NVIDIA GTX 1080 Ti GPUs; on $1024\times1024$ test crops of four native images the GPU outputs matched the CPU outputs to within one grey level on about 0.002\% of FBCNN pixels and exactly for DE-GAN.
+
+\subsection{Evaluation}
+Each output is read by Tesseract \cite{tesseract} with the LSTM engine and English model (version 5.5.3 for the SmartDoc-QA runs; the WhatsApp runs used the project-local installation). The primary metric is the character error rate (\cer{}), the Levenshtein distance between the OCR text and the transcript divided by the transcript length; the word error rate (\wer{}) is secondary. Both are computed after NFC Unicode normalisation and whitespace collapsing, with case and punctuation preserved. Two reference points are computed per image: the \emph{ceiling} (OCR on the original photograph) and the \emph{baseline} (OCR on the transmitted image without restoration). Configurations are compared using paired per-image differences with 95\% percentile bootstrap intervals (1{,}000 resamples, seed 42) and, for the WhatsApp experiments, two-sided Wilcoxon signed-rank tests. For SmartDoc-QA the bootstrap resamples documents (30 independent units), not individual captures. A \cer{} above 1 is possible, because insertions count as errors.
+
+\paragraph{Frozen OCR setting.} The Tesseract page-segmentation mode (\psm{}) was the only evaluation parameter selected from data. On the 8 development pages only, modes 3, 4, 6 and 11 were compared on the baseline and on the C0, C3 and A4 outputs. Mode 11 (sparse text) gave the lowest overall mean \cer{} (0.413, against 0.539 for mode 3) and lowered the error for every configuration, so it was frozen in \texttt{configs/ocr.yaml}. All results below use mode 11, except the exploratory full-matrix run on all 24 pages (Section~\ref{sec:exp1b}), which was made before the setting was frozen and uses mode 3, and the explicit mode-3 sensitivity analyses of Section~\ref{sec:improve}. The mode was chosen on WhatsApp pages and applied unchanged to SmartDoc-QA; Section~\ref{sec:improve} reports how the SmartDoc-QA conclusions behave under mode 3.
+
+\section{Experiment 1: real WhatsApp pages}
+\label{sec:exp1}
+
+\subsection{Held-out test pages (primary result)}
+Table~\ref{tab:heldout} gives every configuration on the 16 final-test pages with the frozen setting.
+
+\begin{table}[H]
+\centering
+\caption{OCR accuracy on the 16 held-out WhatsApp pages, frozen setting (\psm{} 11). Paired $\Delta$ is against the baseline for C0 and against C0 for every other configuration; negative is better. ``Improved'' counts pages whose \cer{} is below the baseline. Time is the median pipeline time per page on a laptop CPU, excluding OCR.}
+\label{tab:heldout}
+\small
+\begin{tabular}{llccccr}
+\toprule
+ & Configuration & \cer{} & \wer{} & Paired $\Delta$\cer{} & Improved & Time (s) \\
+\midrule
+\multicolumn{2}{l}{Original photo (ceiling)} & 0.526 & 0.753 & --- & --- & --- \\
+\multicolumn{2}{l}{WhatsApp input (baseline)} & 0.537 & 0.747 & --- & --- & --- \\
+\midrule
+C0 & all classical & \textbf{0.382} & \textbf{0.604} & $-0.155$ $[-0.245,-0.080]$ vs.\ base & \textbf{15/16} & 0.21 \\
+C3 & FBCNN artifact repair & 0.382 & 0.610 & $-0.000$ $[-0.007,+0.005]$ & 14/16 & 27.0 \\
+C4 & DE-GAN binarisation & 0.673 & 0.894 & $+0.291$ $[+0.247,+0.336]$ & 2/16 & 8.8 \\
+C34 & both learned & 0.671 & 0.894 & $+0.289$ $[+0.246,+0.334]$ & 2/16 & 35.8 \\
+\midrule
+A1 & without geometry & 0.520 & 0.775 & $+0.138$ $[+0.057,+0.236]$ & 11/16 & 0.20 \\
+A2 & without illumination & 0.382 & 0.606 & $-0.000$ $[-0.006,+0.005]$ & 15/16 & 0.14 \\
+A3 & without artifact repair & 0.382 & 0.603 & $-0.000$ $[-0.004,+0.004]$ & 14/16 & 0.15 \\
+A4 & without binarisation & 0.378 & 0.555 & $-0.004$ $[-0.018,+0.008]$ & 14/16 & 0.16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The classical pipeline lowers \cer{} on 15 of 16 held-out pages (Wilcoxon $p = 2.1\times10^{-4}$). WhatsApp transmission itself costs almost nothing here: baseline minus ceiling is $+0.011$ $[-0.000,+0.024]$ ($p=0.18$). FBCNN gives the same accuracy as classical artifact repair ($p=0.53$) at about 130 times the run time. DE-GAN raises \cer{} by 0.29 relative to Sauvola ($p=3.1\times10^{-5}$, worse on all 16 pages). Removing geometry correction (A1) is the only ablation with a significant cost ($+0.138$, $p=0.0054$); with the frozen OCR setting the other three stages have no measurable effect on these pages. Run on all 24 pages with the same frozen setting, C0 gives a very similar result: \cer{} $0.531\to0.378$, $-0.153$ $[-0.212,-0.097]$, 21 of 24 pages improved.
+
+\subsection{Exploratory full matrix on all 24 pages}
+\label{sec:exp1b}
+Before the OCR setting was frozen, every configuration was run on all 24 pages with Tesseract mode 3 (Tables~\ref{tab:all24} and~\ref{tab:paired24}, Figure~\ref{fig:summary}). Mode 3 reads unrestored pages much worse than mode 11, so absolute errors and the gain from restoration are larger here, but every comparison points in the same direction as on the held-out pages.
+
+\begin{table}[H]
+\centering
+\caption{All 24 WhatsApp pages, Tesseract mode 3 (exploratory; lower is better). Time is the mean pipeline time per page on a laptop CPU, excluding OCR.}
+\label{tab:all24}
+\small
+\begin{tabular}{llccccr}
+\toprule
+ & Configuration & Mean \cer{} & 95\% CI & Mean \wer{} & Improved & Time (s) \\
+\midrule
+\multicolumn{2}{l}{Original photo (ceiling)} & 0.662 & [0.568, 0.757] & 0.770 & --- & --- \\
+\multicolumn{2}{l}{WhatsApp input (baseline)} & 0.698 & [0.610, 0.783] & 0.780 & --- & --- \\
+\midrule
+C0 & all classical & \textbf{0.462} & [0.368, 0.556] & \textbf{0.639} & \textbf{22/24} & 0.24 \\
+C3 & FBCNN artifact repair & 0.472 & [0.387, 0.563] & 0.655 & 21/24 & 35.1 \\
+C4 & DE-GAN binarisation & 0.784 & [0.706, 0.855] & 0.922 & 7/24 & 13.2 \\
+C34 & both learned & 0.778 & [0.712, 0.845] & 0.922 & 7/24 & 48.0 \\
+\midrule
+A1 & C0 without geometry & 0.625 & [0.519, 0.736] & 0.757 & 15/24 & 0.28 \\
+A2 & C0 without illumination & 0.460 & [0.365, 0.547] & 0.643 & 22/24 & 0.18 \\
+A3 & C0 without artifact repair & 0.451 & [0.367, 0.531] & 0.627 & 23/24 & 0.19 \\
+A4 & C0 without binarisation & 0.524 & [0.417, 0.630] & 0.647 & 20/24 & 0.19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/cer_summary.pdf}
+\caption{Mean \cer{} per configuration on all 24 pages (mode 3) with 95\% bootstrap intervals; the dashed line marks the WhatsApp baseline. The intervals are wide because pages differ greatly in difficulty; the paired comparisons in Table~\ref{tab:paired24} remove that page-to-page variation.}
+\label{fig:summary}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Paired per-page differences in \cer{} on all 24 pages, mode 3 (negative means the first configuration is better). The bootstrap interval for baseline $-$ ceiling excludes zero while the Wilcoxon test does not reach 0.05; the two tests make different assumptions and the effect is small (Section~\ref{sec:exp1}).}
+\label{tab:paired24}
+\begin{tabular}{lccc}
+\toprule
+Comparison & Mean $\Delta$\cer{} & 95\% CI & Wilcoxon $p$ \\
+\midrule
+C0 $-$ baseline & $-0.237$ & $[-0.328, -0.163]$ & $1.2\times10^{-6}$ \\
+Baseline $-$ ceiling & $+0.036$ & $[+0.003, +0.065]$ & $0.089$ \\
+\midrule
+C3 $-$ C0 & $+0.010$ & $[-0.010, +0.035]$ & $0.74$ \\
+C4 $-$ C0 & $+0.322$ & $[+0.264, +0.372]$ & $2.4\times10^{-7}$ \\
+C34 $-$ C0 & $+0.317$ & $[+0.268, +0.368]$ & $1.2\times10^{-7}$ \\
+\midrule
+A1 $-$ C0 (remove geometry) & $+0.163$ & $[+0.083, +0.256]$ & $0.0015$ \\
+A2 $-$ C0 (remove illumination) & $-0.002$ & $[-0.016, +0.012]$ & $0.92$ \\
+A3 $-$ C0 (remove artifact repair) & $-0.011$ & $[-0.024, +0.001]$ & $0.079$ \\
+A4 $-$ C0 (remove binarisation) & $+0.062$ & $[+0.031, +0.099]$ & $0.00032$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Geometry correction works through deskewing.} The four-sided page detector found no valid page outline on any of the 24 photographs: the pages fill most of the frame and belong to an open book, so no complete page boundary is visible and every candidate contour was rejected on area. Stage 1 therefore ran its Hough-based fallback on every page, a pure rotation of $0^\circ$--$14^\circ$ (mean $5.2^\circ$). The entire geometry gain comes from deskewing; perspective and page curvature were never corrected. Binarisation helps under mode 3 ($+0.062$ when removed) but not under mode 11, which segments unbinarised pages well on its own.
+
+\section{Experiment 2: harsher simulated channels}
+\label{sec:exp2}
+To test the pipeline where compression damage is larger than WhatsApp's, the 24 original photographs were passed through the simulator's \texttt{harsh} and \texttt{severe} presets and the full matrix was run with the frozen setting (Table~\ref{tab:harsh}).
+
+\begin{table}[H]
+\centering
+\caption{All 24 pages under the real WhatsApp channel and two harsher simulated channels, frozen setting (\psm{} 11). Ceiling \cer{} is 0.527 in every row. $\Delta$ columns are paired differences with 95\% bootstrap intervals; negative is better.}
+\label{tab:harsh}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccc}
+\toprule
+ & WhatsApp (real) & Harsh (1024 px, q35) & Severe (800 px, q20) \\
+\midrule
+Baseline \cer{} & 0.531 & 0.575 & 0.700 \\
+C0 \cer{} & 0.378 & 0.478 & 0.645 \\
+C0 $-$ baseline & $-0.153$ $[-0.212,-0.097]$ & $-0.097$ $[-0.158,-0.043]$ & $-0.055$ $[-0.098,-0.018]$ \\
+C3 $-$ C0 & not run & $-0.009$ $[-0.015,-0.003]$ & $-0.007$ $[-0.014,-0.001]$ \\
+C4 $-$ C0 & not run & $+0.374$ $[+0.322,+0.428]$ & $+0.292$ $[+0.253,+0.333]$ \\
+A1 $-$ C0 & not run & $+0.101$ $[+0.047,+0.162]$ & $+0.048$ $[+0.016,+0.089]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Heavier compression now costs real accuracy: the baseline rises from 0.531 to 0.575 (harsh, $+0.047$ over the ceiling) and 0.700 (severe, $+0.172$). The classical pipeline still helps but recovers less as the damage grows. This is the only setting in which FBCNN beats the classical artifact repair with statistical support ($p=0.021$ harsh, $0.026$ severe), but the advantage is below 0.01 \cer{}. DE-GAN remains clearly harmful, and removing illumination correction, artifact repair or binarisation still has no measurable effect.
+
+\section{Experiment 3: SmartDoc-QA at scale}
+\label{sec:exp3}
+All 4{,}260 captures were processed at native resolution through the baseline and all eight configurations under three conditions: (A) capture only; (B) simulated WhatsApp; and (C) a resize-only control that applies the simulator's downscale but no JPEG encoding, used to separate the effect of downscaling from that of compression. In total 12{,}780 (image $\times$ condition) items were run, each in two groups (classical and learned configurations), giving 25{,}560 per-item records with no item-level or OCR errors. Stage 1 reports a failure when it finds neither a page outline nor a skew angle; such images are counted as pipeline failures and excluded from the paired comparisons of that configuration (a failure-inclusive analysis, scoring a failure as ``no restoration'', changes no sign). All results in this section use \psm{} 11 (Section~\ref{sec:improve} adds \psm{} 3).
+
+\begin{table}[H]
+\centering
+\caption{SmartDoc-QA (4{,}260 captures, 30 documents), frozen pipeline: mean paired $\Delta$\cer{} against the same condition's unrestored input, with 95\% document-level bootstrap intervals (negative is better).}
+\label{tab:smartdoc}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccc}
+\toprule
+ & Capture only (native) & Simulated WhatsApp & Resize only, no JPEG \\
+\midrule
+Unrestored \cer{} (all 4{,}260) & 0.802 & 0.697 & 0.692 \\
+Images processed by C0 & 4{,}055 & 3{,}551 & 3{,}607 \\
+C0 (all classical) & $-0.111$ $[-0.201,-0.011]$ & $-0.072$ $[-0.099,-0.046]$ & $-0.090$ $[-0.116,-0.061]$ \\
+C3 (FBCNN) & $-0.106$ $[-0.189,-0.014]$ & $-0.088$ $[-0.116,-0.062]$ & $-0.089$ $[-0.116,-0.061]$ \\
+C4 (DE-GAN) & $+0.224$ $[+0.101,+0.358]$ & $+0.133$ $[+0.102,+0.159]$ & $+0.129$ $[+0.098,+0.155]$ \\
+C34 (both learned) & $+0.235$ $[+0.110,+0.371]$ & $+0.130$ $[+0.100,+0.157]$ & $+0.129$ $[+0.098,+0.155]$ \\
+\midrule
+C3 $-$ C0 & $+0.005$ $[-0.009,+0.023]$ & $-0.016$ $[-0.018,-0.014]$ & $+0.001$ $[-0.000,+0.002]$ \\
+C4 $-$ C0 & $+0.336$ $[+0.180,+0.515]$ & $+0.205$ $[+0.170,+0.237]$ & $+0.219$ $[+0.183,+0.253]$ \\
+A1 $-$ C0 (remove geometry) & $+0.169$ $[+0.095,+0.252]$ & $+0.010$ $[-0.017,+0.038]$ & $+0.017$ $[-0.013,+0.047]$ \\
+A2 $-$ C0 (remove illumination) & $+0.202$ $[+0.044,+0.400]$ & $-0.081$ $[-0.110,-0.053]$ & $-0.078$ $[-0.106,-0.049]$ \\
+A3 $-$ C0 (remove artifact repair) & $+0.000$ $[+0.000,+0.000]$ & $-0.012$ $[-0.016,-0.008]$ & $-0.000$ $[-0.000,+0.000]$ \\
+A4 $-$ C0 (remove binarisation) & $+0.130$ $[+0.099,+0.159]$ & $-0.037$ $[-0.068,-0.003]$ & $-0.022$ $[-0.053,+0.011]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/smartdoc_delta.pdf}
+\caption{SmartDoc-QA, frozen pipeline: change in mean \cer{} against the unrestored input for every configuration under the three conditions, with 95\% document-level bootstrap intervals (regenerated from \texttt{overall\_vs\_baseline.csv}).}
+\label{fig:smartdoc}
+\end{figure}
+
+\paragraph{The channel effect is the resize, not the compression.} The unrestored simulated input reads better than the native capture (0.697 against 0.802, paired $-0.105$ $[-0.181,-0.033]$). The resize-only control shows why: downscaling alone gives $-0.110$ $[-0.185,-0.038]$, while JPEG compression alone (simulated minus control) adds only $+0.005$ $[+0.002,+0.008]$, and $+0.022$ $[+0.011,+0.029]$ after C0. Tesseract and the frozen pipeline, whose parameters were chosen on pages of at most 1{,}600 pixels, work better on a 1{,}600-pixel page than on a 12-megapixel one; this must not be read as ``compression helps''.
+
+\paragraph{Classical restoration helps in every condition; DE-GAN hurts in every condition (at \psm{} 11).} C0 lowers \cer{} under all three conditions. FBCNN equals classical artifact repair on the high-quality native captures and on the JPEG-free control, and is slightly but consistently better on the simulated WhatsApp input ($-0.016$; better on 2{,}599 images, worse on 757), the only condition with real quantisation damage. On native captures the classical Stage 3 is effectively inactive (A3 and C0 are identical on all 4{,}055 images) because the camera's quantisation tables are fine; on the simulated input its severity estimate saturates and it is slightly harmful ($-0.012$ when removed). DE-GAN raises \cer{} relative to C0 by 0.21--0.34 in every condition.
+
+\paragraph{Stage contributions depend on resolution.} Removing geometry, illumination correction or binarisation costs accuracy at native resolution but is neutral or beneficial at 1{,}600 pixels. Unlike the real WhatsApp pages, SmartDoc-QA captures usually show the whole page: a page quadrilateral was rectified for 417 of 2{,}840 documents and letters at native size and for 1{,}978 at 1{,}600 pixels. The fixed pixel-scale geometry and Sauvola parameters are not scale-invariant, so at native resolution part of what is measured is a parameter mismatch rather than method quality. Section~\ref{sec:improve} tests this explanation directly.
+
+\paragraph{Coverage is the main practical weakness.} All pipeline failures happen in Stage 1 and are almost entirely receipts, which are small in the frame: 201 of 1{,}420 receipts fail at native size (14\%), 708 under the simulated channel (50\%) and 653 under the control (46\%). Receipts that are processed gain the most ($-0.29$ \cer{} at native size). Gains vanish or reverse under motion blur at native size and under a shadow-casting light (L4), and tilted captures benefit less than parallel ones ($-0.08$ against $-0.18$ native).
+
+\section{Improving the pipeline on SmartDoc-QA (exploratory)}
+\label{sec:improve}
+
+\paragraph{Status of this section.} Everything in Sections~\ref{sec:exp1}--\ref{sec:exp3} uses the frozen configuration. The variants below were designed \emph{after} seeing the SmartDoc-QA ablations of Section~\ref{sec:exp3} and are therefore exploratory: they were not frozen in advance, and the selection among them was guarded only by the document-level split described below. They do not change any result above.
+
+\subsection{What the ablations suggested}
+At 1{,}600 pixels, removing illumination correction (A2) or binarisation (A4) improved \cer{} (Table~\ref{tab:smartdoc}), whereas at native size removing illumination was clearly harmful ($+0.202$). That pattern points at the pixel-scale parameters: the illumination kernel is clipped to 11--41 pixels, far smaller than the text on a 12-megapixel page, and the Sauvola window of 15 pixels is similarly small. We therefore tried, one at a time and in combination, (i) scale-normalised geometry, (ii) removing the illumination stage, (iii) a larger Sauvola window, and (iv) two shadow-removal variants.
+
+\subsection{Variants}
+\begin{description}
+\item[Scale-normalised geometry.] The page quadrilateral is searched first on a copy of the image scaled to a 1{,}600-pixel long edge and, if that fails, on the full-resolution image; if no outline is found the Hough skew angle is estimated at full resolution and then at the working scale. The output is produced at the 1{,}600-pixel working scale, and the recorded source-to-canonical transform maps full-resolution source pixels, so later stages remain valid. All detection parameters are the frozen ones. Images already at or below the working size are processed exactly as before (verified by a test).
+\item[Identity fallback.] If neither a page outline nor a skew angle is found, the image passes on unrotated instead of being reported as a failure; it carries a flag so that results can be reported both ways: \emph{lenient} (processed) and \emph{strict} (flagged images count as unrestored, i.e.\ as failures as before).
+\item[A2 / A24.] A2 removes illumination correction; A24 removes both illumination correction and binarisation.
+\item[Sauvola 25/0.15.] Window 25 and $k=0.15$ --- the values of the experimental V2 schema (below); we did not tune them. The configuration is called D in the figures: scale-normalised geometry + A2 + Sauvola 25/0.15 + identity fallback.
+\item[Shadow removal.] (B) illumination kernel raised to 151 pixels; (C) median background estimate with kernel up to 151 and CLAHE (clip limit 2.0, $8\times8$ tiles) after division.
+\item[V2/V3 schemas.] The team's experimental V2 pipeline (right-angle orientation scoring, bright-page mask for rectification, page-masked illumination with a 151-pixel kernel, adaptive Sauvola window, per-stage fidelity gates) and V3 (V2 plus a gated $3\times$ upscaling and unsharp mask).
+\end{description}
+
+\subsection{Protocol}
+The documents were split by number: even document identifiers form the development set and odd identifiers the held-out set. The selection rule --- the configuration with the lowest mean \cer{} on the development documents --- was written to \texttt{PREREGISTRATION.txt} before the corresponding runs returned results, together with the window sweep below. Sauvola windows 35, 51, 75 and 101 ($k=0.15$) were compared with 25 on the first 400 images (both conditions); the differences were at most 0.004 \cer{} between 25 and 75 and window 101 was slightly worse, so 25 was kept as selected. The scaled, A2 and Sauvola configurations were run on all 4{,}260 images; the shadow-removal variants and the schema trials on subsets, as stated in Table~\ref{tab:others}.
+
+\subsection{Results}
+Table~\ref{tab:improve} and Figure~\ref{fig:improve} give the paired change in \cer{} against the unrestored input (failures, including identity-fallback images in the strict rows, count as unrestored), with 95\% intervals from a bootstrap over the 30 documents.
+
+\begin{table}[H]
+\centering
+\caption{SmartDoc-QA, all 4{,}260 images, \psm{} 11: paired $\Delta$\cer{} against the unrestored input of each condition (negative is better), with development (even) and held-out (odd) document means, and the paired difference to the frozen C0 on the same images. Mean \cer{} of the unrestored input: 0.802 (capture only), 0.697 (simulated).}
+\label{tab:improve}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccc}
+\toprule
+\multicolumn{4}{l}{\textbf{Capture only (native)}} \\
+Configuration & mean \cer{} & $\Delta$\cer{} vs.\ unrestored (dev / test) & vs.\ frozen C0 \\
+\midrule
+Frozen C0 & 0.696 & $-0.106$ $[-0.193,-0.015]$ ($-0.136$ / $-0.076$) & --- \\
+Frozen A2 & 0.888 & $+0.086$ $[-0.090,+0.346]$ ($+0.020$ / $+0.153$) & $+0.192$ $[+0.045,+0.383]$ \\
+Scaled geometry + A2 & 0.556 & $-0.245$ $[-0.331,-0.170]$ ($-0.245$ / $-0.246$) & $-0.140$ $[-0.200,-0.090]$ \\
+\textbf{D: + Sauvola 25/0.15} & \textbf{0.482} & $\mathbf{-0.319}$ $[-0.399,-0.248]$ ($-0.328$ / $-0.311$) & $\mathbf{-0.214}$ $[-0.262,-0.167]$ \\
+D, strict count & 0.492 & $-0.310$ $[-0.385,-0.242]$ ($-0.318$ / $-0.302$) & $-0.204$ $[-0.255,-0.156]$ \\
+\midrule
+\multicolumn{4}{l}{\textbf{Simulated WhatsApp}} \\
+Configuration & mean \cer{} & $\Delta$\cer{} vs.\ unrestored (dev / test) & vs.\ frozen C0 \\
+\midrule
+Frozen C0 & 0.637 & $-0.060$ $[-0.082,-0.040]$ ($-0.057$ / $-0.064$) & --- \\
+Frozen A2 & 0.569 & $-0.128$ $[-0.156,-0.100]$ ($-0.118$ / $-0.138$) & $-0.068$ $[-0.097,-0.041]$ \\
+Scaled geometry + A2 & 0.553 & $-0.144$ $[-0.167,-0.120]$ ($-0.134$ / $-0.155$) & $-0.084$ $[-0.109,-0.061]$ \\
+\textbf{D: + Sauvola 25/0.15} & \textbf{0.480} & $\mathbf{-0.218}$ $[-0.244,-0.192]$ ($-0.216$ / $-0.219$) & $\mathbf{-0.158}$ $[-0.185,-0.132]$ \\
+D, strict count & 0.505 & $-0.193$ $[-0.229,-0.157]$ ($-0.192$ / $-0.193$) & $-0.132$ $[-0.170,-0.098]$ \\
+V2 schema, C0 & 0.512 & $-0.185$ $[-0.228,-0.143]$ ($-0.183$ / $-0.188$) & $-0.125$ $[-0.169,-0.085]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/improved_variants.pdf}
+\caption{Change in mean \cer{} against the unrestored input on all 4{,}260 images (\psm{} 11) for the frozen pipeline and the exploratory variants, with 95\% document-bootstrap intervals.}
+\label{fig:improve}
+\end{figure}
+
+\paragraph{Findings.}
+\begin{itemize}
+\item \textbf{Scale-normalised geometry alone helps on native captures.} It removes the 4.8\% of native captures (205 images) on which Stage 1 failed and roughly doubles the frozen C0 gain on a 2{,}500-image run ($-0.098\to-0.180$); on already-1{,}600-pixel simulated images it changes only the fallback behaviour.
+\item \textbf{Removing the illumination stage is the single most useful change.} It is harmful under the frozen geometry at native size ($+0.086$) because the 41-pixel kernel is too small, but the best option once the working scale is right: $-0.245$ native and $-0.144$ simulated. A 151-pixel illumination kernel (variant B) also beats the frozen C0 but not A2.
+\item \textbf{A larger Sauvola window adds a further $-0.07$ (native) and $-0.07$ (simulated).} Variant D, with V2's values, reduces \cer{} by $0.319$ on native captures and $0.218$ on simulated images; relative to the frozen C0 the improvement is $0.214$ $[0.167,0.262]$ and $0.158$ $[0.132,0.185]$. Development and held-out documents agree to within 0.02 in both conditions.
+\item \textbf{Coverage and \wer{}.} D processes 100\% of the images (strict: 96.2\% native, 83.4\% simulated, against 95.2\% and 83.4\% for the frozen C0). Mean \wer{} falls from 1.360 to 0.748 on native captures (frozen C0: 1.235) and from 0.866 to 0.735 on simulated images (frozen C0: 0.859).
+\item \textbf{Binarisation still matters.} Removing it as well (A24) is worse than A2 at both resolutions ($-0.119$ native, $-0.027$ simulated on the first 2{,}500 images).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Other exploratory variants and schema trials (\psm{} 11, $\Delta$\cer{} vs.\ unrestored input; negative is better). Frozen C0 on the same images in brackets.}
+\label{tab:others}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.6cm}cc>{\raggedright\arraybackslash}p{4.4cm}}
+\toprule
+Variant (images) & Native capture & Simulated & Note \\
+\midrule
+Scaled geometry, C0 (2{,}500) & $-0.180$ ($-0.098$) & $-0.082$ ($-0.056$) & frozen illumination and Sauvola \\
+Illumination kernel 151, C0 (2{,}500) & $-0.205$ ($-0.098$) & $-0.106$ ($-0.056$) & scaled geometry \\
+A24: no illumination, no binarisation (2{,}500) & $-0.119$ ($-0.098$) & $-0.027$ ($-0.056$) & scaled geometry \\
+Median shadow removal + CLAHE, A4 (1{,}500) & $-0.212$ ($-0.096$) & $-0.115$ ($-0.059$) & scaled geometry \\
+V2 schema, C0 & $+0.215$ (365 images) & $-0.185$ (4{,}260) & $-0.188$ on the resize-only control \\
+V3 schema, C0 (516 images) & --- & $-0.175$ & no better than V2 (mean \cer{} 0.515 vs.\ 0.508) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The V2 schema is the best of the tried schemas on simulated and resized images (coverage 91.7\% against 83.4\% for the frozen C0), but on native 12-megapixel captures it produced much worse text than doing nothing (mean \cer{} 0.998 on the 365 native images processed before the run was stopped), so the native-resolution V2 run was not completed. V3 was run only on 516 simulated images and was not better than V2 while being slower (median pipeline time 14.7 s against 2.8 s per simulated image in a 12-image smoke test). Neither is part of the final comparison.
+
+\subsection{Robustness to the OCR setting}
+The frozen \psm{} 11 was selected on WhatsApp pages. Table~\ref{tab:psm3} repeats the central comparison with \psm{} 3 on the first 1{,}500 images of the seeded order (both conditions), the frozen C0 being available for 1{,}423 and 1{,}247 of them.
+
+\begin{table}[H]
+\centering
+\caption{\psm{} 3: $\Delta$\cer{} against the unrestored input of the same setting. On these 1{,}500 images the unrestored input has mean \cer{} 0.701 (native) and 0.740 (simulated) at \psm{} 3, against 0.790 and 0.695 at \psm{} 11.}
+\label{tab:psm3}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcc}
+\toprule
+ & Native capture & Simulated WhatsApp \\
+\midrule
+D (1{,}500 images) & $-0.205$ $[-0.243,-0.173]$ & $-0.247$ $[-0.280,-0.220]$ \\
+Scaled geometry + A2, frozen Sauvola (1{,}500) & $-0.127$ $[-0.166,-0.091]$ & $-0.169$ $[-0.201,-0.136]$ \\
+\midrule
+Frozen C0 (1{,}423 / 1{,}247 images) & $-0.049$ $[-0.071,-0.034]$ & $-0.089$ $[-0.121,-0.059]$ \\
+D on the same images & $-0.211$ $[-0.244,-0.174]$ & $-0.260$ $[-0.278,-0.214]$ \\
+D $-$ frozen C0 & $-0.162$ $[-0.199,-0.114]$ & $-0.171$ $[-0.202,-0.113]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The improvement is of the same size under \psm{} 3 as under \psm{} 11, and development and held-out documents agree there too (e.g.\ $-0.215$ / $-0.194$ native for D). The unrestored native captures read much better at \psm{} 3 than at \psm{} 11 (0.701 against 0.790 on these images) while the simulated ones read slightly worse (0.740 against 0.695), which confirms that absolute errors and some stage rankings depend on the OCR setting; in our 30-image \psm{} 3 subset, for instance, DE-GAN scored better than C0 on native captures, so the statement that DE-GAN hurts is specific to the frozen setting.
+
+\subsection{Interpretation and caveats}
+\begin{itemize}
+\item Much of the native-capture gain is the working resolution: the unrestored input at 1{,}600 pixels is already $0.110$ \cer{} better than at 12 megapixels (Section~\ref{sec:exp3}). Against the resolution-matched control baseline (0.692) variant D reaches 0.482 on native captures, an improvement of $0.210$, so the gain from the pipeline changes themselves is real but smaller than $0.319$.
+\item The variants were chosen after seeing SmartDoc-QA results. The Sauvola values are V2's and were not tuned by us, the window sweep shows the result is insensitive to them, and the development/held-out split agrees --- but 30 documents are few and the intervals are accordingly wide.
+\item Variant D is a configuration of the same classical stages (with the illumination stage omitted); it adds no learned component.
+\item We do not claim these settings for the WhatsApp experiment: they were not evaluated on the 24 real pages.
+\end{itemize}
+
+\section{Qualitative examples}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/WA_0006_comparison.jpg}
+\caption{\texttt{WA\_0006}. From left: WhatsApp input, C0 classical, C3 FBCNN, C4 DE-GAN. Deskewing (an $11^\circ$ rotation) straightens the text lines and binarisation removes the shading; under mode 3, \cer{} falls from 1.00 to 0.10 (C0) and 0.11 (C3), but only to 0.31 with DE-GAN.}
+\label{fig:wa6}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/WA_0006_zoom.jpg}
+\caption{Close-up of one paragraph of \texttt{WA\_0006}: blurred, tilted WhatsApp text (top); crisp, separated characters after C0 (middle); strokes thickened and merged by DE-GAN (bottom). This is the mechanism behind DE-GAN's poor scores in the WhatsApp experiments and on SmartDoc-QA at \psm{} 11.}
+\label{fig:zoom}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/WA_0005_comparison.jpg}
+\caption{\texttt{WA\_0005}, a dense page with formulas and subscripts. Under mode 3, C0 lowers \cer{} from 0.36 to 0.07.}
+\label{fig:wa5}
+\end{figure}
+
+\section{Failure analysis}
+
+\paragraph{Clutter surviving into the binary image.} The clearest real-page failure is \texttt{WA\_0022} (Figure~\ref{fig:fail}; mode 3 \cer{} rose from 0.66 to 0.72). No page quadrilateral was found and Stage 1 applied only a $5^\circ$ deskew, so the strong perspective remained. Binarisation then turned the cloth texture and the facing page into large black regions at the edges, which Tesseract tried to read as text. The same mechanism --- background clutter surviving into the binary image --- accounts for most of the remaining error on other WhatsApp pages.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/WA_0022_failure.jpg}
+\caption{Failure case \texttt{WA\_0022}: WhatsApp input (left) and C0 output (right). The page remains skewed and the background clutter becomes black regions at the edges.}
+\label{fig:fail}
+\end{figure}
+
+\paragraph{Pages too small to find.} On SmartDoc-QA every frozen-pipeline failure stops in Stage 1, and almost all are receipts that occupy a small part of the frame, especially after downscaling to 1{,}600 pixels. Here the classical design fails detectably: the image is flagged rather than silently corrupted, and an application can fall back to the unrestored input. The identity fallback of Section~\ref{sec:improve} removes the failures; under the strict count the flagged images still count as unrestored, which is why the strict improvement on simulated images (0.132) is smaller than the lenient one (0.158).
+
+\paragraph{Silent failure of learned binarisation.} DE-GAN never reports a failure, yet produces confident-looking, heavily merged strokes that OCR cannot separate (Figure~\ref{fig:zoom}). FBCNN also failed outright on one WhatsApp page (\texttt{WA\_0004}, mode 3 \cer{} 1.00) without any warning. The V2 schema shows the same silent behaviour on native SmartDoc-QA captures, producing outputs that read worse than doing nothing without reporting a failure.
+
+\section{Classical versus learned beyond accuracy}
+\paragraph{Cost.} The classical pipeline takes about 0.2 seconds per WhatsApp page on a laptop CPU. FBCNN takes 27--35 seconds per page on the same CPU (about 130--150 times longer) and DE-GAN 9--13 seconds; on $1024\times1024$ crops on a GTX 1080 Ti, FBCNN ran about 24 times and DE-GAN about 5 times faster than on CPU, but the classical pipeline needs no GPU at all.
+\paragraph{Failure behaviour.} Classical stages fail detectably and fall back (skew correction when no page is found; an explicit failure when neither works). The learned stages fail silently with plausible but wrong output.
+\paragraph{Generalisation.} FBCNN transfers to phone photographs but gains at most 0.016 \cer{}, and only where quantisation damage exists. DE-GAN, trained on scanned historical documents from the DIBCO benchmarks, does not transfer to phone photographs of modern print in any experiment at the frozen OCR setting.
+\paragraph{Interpretability.} Every classical stage produces an inspectable intermediate image and diagnostics (detected quadrilateral or skew angle, illumination field, quantisation severity, threshold map), which is how the failure analyses above, and the resolution mismatch behind Section~\ref{sec:improve}, were traced.
+\paragraph{Data and infrastructure.} The classical pipeline needs no training data and runs on any CPU; the learned stages need 288 MB (FBCNN) and 124 MB (DE-GAN) checkpoints, PyTorch and TensorFlow, and a GPU for practical throughput at scale.
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{Real transmitted pairs are few.} The proposal targeted 80--100 real pairs across six difficulty categories. We collected 24 real WhatsApp pairs, all printed textbook pages; SmartDoc-QA adds 4{,}260 captures of 30 documents across three further categories, but its transmission is simulated, not sent through the application. Handwriting, ruled forms and stamps are not represented, and the comparison with natural photographs (proposal objective 2) and the document-mode control were not carried out.
+\item \textbf{Transcripts.} The WhatsApp ground truth was prepared with AI assistance and has not been checked line by line by a person. Formulas follow a plain-text convention that no OCR engine reproduces exactly, which raises absolute \cer{} on formula-heavy pages equally for every configuration. SmartDoc-QA receipts are French but OCR uses the English model, which inflates their absolute errors equally for every configuration.
+\item \textbf{OCR setting.} \psm{} 11 was chosen on eight WhatsApp pages and applied unchanged to SmartDoc-QA. Absolute errors and some stage rankings differ under \psm{} 3 (Section~\ref{sec:improve}); the improvements reported there are of the same size under both settings, but only on 1{,}500 images for \psm{} 3.
+\item \textbf{Parameters.} The frozen stage parameters were adopted from the validated development configuration rather than tuned per stage, and they are expressed in pixels, which makes stage effects depend on resolution (Section~\ref{sec:exp3}). The improved variants of Section~\ref{sec:improve} were designed after seeing SmartDoc-QA results, are exploratory, and are guarded only by a development/held-out split of the 30 documents; they were not evaluated on the real WhatsApp pages.
+\item \textbf{Simulated channel.} The simulated condition reproduces the measured WhatsApp transform, not the application, whose behaviour changes over time.
+\item \textbf{Recovery fraction.} The proposal's headline metric, the share of the ceiling-to-baseline gap that restoration closes, is not reported because the ceiling and baseline are almost equal on real WhatsApp pages, which makes the ratio unstable. Paired \cer{} differences are reported instead.
+\item \textbf{Unrecorded metadata.} The WhatsApp app version and the receiving device were not noted and cannot be recovered from the stripped files.
+\end{itemize}
+
+\section{Conclusion}
+A classical four-stage pipeline restores compression-degraded document photographs to a more machine-readable form in about a fifth of a second per page: on held-out real WhatsApp pages the frozen pipeline lowers \cer{} from 0.537 to 0.382 and improves 15 of 16 pages, and it helps under every condition tested on 4{,}260 SmartDoc-QA captures. Stage by stage, the learned alternatives did not justify their cost: FBCNN matches classical artifact repair and pulls ahead only slightly where there is real quantisation damage, at about 130 times the CPU run time, while DE-GAN binarisation, trained on a different document domain, makes recognition markedly worse at the frozen OCR setting. WhatsApp's current compression is not the limiting factor for OCR; capture conditions, resolution and page detection are. Geometry correction is the most valuable stage on the real phone photographs, even though it only deskewed them.
+
+The SmartDoc-QA study adds that the frozen pipeline's pixel-scale parameters were mismatched to 12-megapixel captures. An exploratory variant that works at the 1{,}600-pixel scale the parameters were chosen for, omits the illumination stage and uses a larger Sauvola window lowers \cer{} by 0.214 $[0.167,0.262]$ (native) and 0.158 $[0.132,0.185]$ (simulated WhatsApp) beyond the frozen pipeline on all 4{,}260 images, and by a similar amount under a second OCR setting (on 1{,}500 images), with no learned component. Because that variant was found after seeing SmartDoc-QA, we regard it as a strong hypothesis supported by a development/held-out split, not as a frozen result; the most important follow-up is to confirm it on a new set of real transmitted pages. For on-device or real-time use we recommend the classical pipeline; for offline batch processing of heavily compressed images FBCNN can be added for a small gain, and learned binarisation should only be revisited after fine-tuning on phone-captured, platform-compressed pages.
+
+\section*{Reproducibility}
+\begin{sloppy}
+The complete source code, configurations, manifests and tests are in the project repository:
+\begin{center}\small\url{https://github.com/surjit10/Document-Image-Restoration-for-Compression-Degraded-Photographs}\end{center}
+All frozen settings are in \path{project_decisions.yaml} and \path{configs/}. Model checkpoints are downloaded and verified by \path{scripts/download_models.py}. The WhatsApp experiments are reproduced by
+\begin{verbatim}
+python scripts/07_run_experiment.py --manifest <manifest> --base-dir . \
+  --config configs/c0.yaml --models-config configs/models.yaml \
+  --ocr-config configs/ocr.yaml --variants C0 C3 C4 C34 A1 A2 A3 A4 \
+  --output-dir outputs/runs/<name>
+\end{verbatim}
+with the manifest \path{data/manifests/wa_batch.csv} (adding \texttt{--split final\_test} for Table~\ref{tab:heldout}), \path{simulated_harsh.csv} or \path{simulated_severe.csv}. The frozen SmartDoc-QA experiment is reproduced with \path{scripts/12_run_smartdoc_matrix.py}, \path{scripts/14_aggregate_smartdoc_matrix.py} and the Slurm jobs in \path{slurm/}; its complete tables are in \path{docs/smartdoc_qa_complete_experimental_results.md}. The exploratory variants of Section~\ref{sec:improve} use the configurations \path{configs/execution/c0_scaled_geometry.yaml}, \path{c0_scaled_sauvola25.yaml}, \path{c0_scaled_illum151.yaml} and \path{c0_scaled_shadow_clahe.yaml}, the group \texttt{explore} of the matrix runner (\texttt{--group explore --variants A2}), and the analysis scripts \path{scripts/22_explore_compare.py}, \path{24_sauvola_sweep.py}, \path{25_final_summary.py} and \path{26_report_numbers_figures.py}. These SmartDoc-QA scripts live on the branch \texttt{smartdoc-qa-integration} (and its successors), not on \texttt{main}. The test suite (234 tests on that branch) passes.
+\end{sloppy}
+
+\begin{thebibliography}{9}
+\bibitem{fbcnn} J.~Jiang, K.~Zhang, R.~Timofte. Towards flexible blind JPEG artifacts removal. \emph{ICCV}, 2021.
+\bibitem{degan} M.~A.~Souibgui, Y.~Kessentini. DE-GAN: A conditional generative adversarial network for document enhancement. \emph{IEEE TPAMI}, 44(3):1180--1191, 2022.
+\bibitem{sauvola} J.~Sauvola, M.~Pietik\"ainen. Adaptive document image binarization. \emph{Pattern Recognition}, 33(2):225--236, 2000.
+\bibitem{canny} J.~Canny. A computational approach to edge detection. \emph{IEEE TPAMI}, 8(6):679--698, 1986.
+\bibitem{bilateral} C.~Tomasi, R.~Manduchi. Bilateral filtering for gray and color images. \emph{ICCV}, 1998.
+\bibitem{tesseract} R.~Smith. An overview of the Tesseract OCR engine. \emph{ICDAR}, 2007.
+\bibitem{orb} E.~Rublee, V.~Rabaud, K.~Konolige, G.~Bradski. ORB: An efficient alternative to SIFT or SURF. \emph{ICCV}, 2011.
+\bibitem{smartdoc} N.~Nayef, M.~M.~Luqman, S.~Prum, S.~Eskenazi, J.~Chazalon, J.-M.~Ogier. SmartDoc-QA: A dataset for quality assessment of smartphone captured document images --- single and multiple distortions. \emph{ICDAR Workshops (CBDAR)}, 2015.
+\end{thebibliography}
+
+\appendix
+\section{Per-page results (all 24 WhatsApp pages, mode 3)}
+\begin{table}[H]
+\centering
+\small
+\caption{Per-page \cer{} for the references and the four configurations, exploratory mode-3 run.}
+\label{tab:perpage}
+\begin{tabular}{lcccccc}
+\toprule
+Page & Ceiling & Baseline & C0 & C3 & C4 & C34 \\
+\midrule
+\texttt{WA\_0001} & 0.614 & 0.623 & \textbf{0.504} & 0.524 & 0.944 & 0.955 \\
+\texttt{WA\_0002} & 0.142 & 0.216 & 0.196 & \textbf{0.166} & 0.594 & 0.651 \\
+\texttt{WA\_0003} & 1.000 & 1.000 & 0.702 & \textbf{0.697} & 0.888 & 0.868 \\
+\texttt{WA\_0004} & 0.684 & 0.775 & \textbf{0.750} & 1.000 & 1.000 & 1.000 \\
+\texttt{WA\_0005} & 0.433 & 0.359 & \textbf{0.068} & 0.072 & 0.472 & 0.470 \\
+\texttt{WA\_0006} & 0.986 & 1.000 & \textbf{0.095} & 0.113 & 0.313 & 0.392 \\
+\texttt{WA\_0007} & 0.392 & 0.446 & \textbf{0.345} & 0.363 & 0.879 & 0.847 \\
+\texttt{WA\_0008} & 0.624 & 0.804 & \textbf{0.478} & 0.480 & 0.718 & 0.700 \\
+\texttt{WA\_0009} & 1.000 & 0.988 & 0.910 & \textbf{0.878} & 0.892 & 0.911 \\
+\texttt{WA\_0010} & 0.883 & 0.888 & 0.775 & \textbf{0.719} & 1.000 & 0.953 \\
+\texttt{WA\_0011} & 0.856 & 0.837 & 0.529 & \textbf{0.523} & 0.874 & 0.888 \\
+\texttt{WA\_0012} & 0.478 & 0.374 & 0.195 & \textbf{0.192} & 0.535 & 0.517 \\
+\texttt{WA\_0013} & 0.648 & 0.819 & \textbf{0.503} & \textbf{0.503} & 0.878 & 0.827 \\
+\texttt{WA\_0014} & 0.297 & 0.372 & 0.219 & \textbf{0.214} & 0.519 & 0.543 \\
+\texttt{WA\_0015} & 0.611 & 0.716 & 0.652 & \textbf{0.605} & 0.900 & 0.920 \\
+\texttt{WA\_0016} & 0.919 & 0.904 & \textbf{0.512} & 0.550 & 0.804 & 0.825 \\
+\texttt{WA\_0017} & 0.415 & 0.425 & \textbf{0.430} & 0.451 & 0.686 & 0.655 \\
+\texttt{WA\_0018} & 0.837 & 0.823 & 0.534 & \textbf{0.509} & 0.770 & 0.719 \\
+\texttt{WA\_0019} & 0.371 & 0.584 & \textbf{0.157} & 0.189 & 0.647 & 0.595 \\
+\texttt{WA\_0020} & 0.659 & 0.640 & \textbf{0.320} & 0.354 & 0.766 & 0.752 \\
+\texttt{WA\_0021} & 0.932 & 0.953 & 0.482 & \textbf{0.427} & 0.917 & 0.891 \\
+\texttt{WA\_0022} & 0.653 & 0.660 & \textbf{0.719} & 0.723 & 0.891 & 0.862 \\
+\texttt{WA\_0023} & 0.673 & 0.812 & \textbf{0.615} & 0.673 & 0.922 & 1.000 \\
+\texttt{WA\_0024} & 0.791 & 0.746 & \textbf{0.393} & 0.396 & 1.000 & 0.943 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

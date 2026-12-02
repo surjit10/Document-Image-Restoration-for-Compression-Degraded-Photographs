@@ -360,6 +360,8 @@ def load_c0_config(path: str | Path) -> ClassicalPipelineConfig:
                 ),
             ),
             border_value=_value(geometry, "border_value", "geometry"),
+            working_long_edge=geometry.get("working_long_edge"),
+            identity_fallback=bool(geometry.get("identity_fallback", False)),
         ),
         illumination=IlluminationConfig(
             polarity_mode=_enum(

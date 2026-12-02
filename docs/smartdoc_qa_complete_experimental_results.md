@@ -834,7 +834,7 @@ Every conditional number above is on images the configuration processed. C0/C3/C
 
 * The simulated condition reproduces the *measured WhatsApp image-mode transform* (resize + quantization table + 4:2:0); it is not the application, and WhatsApp's behaviour changes over time (see `channel_simulator.py`).
 * SmartDoc-QA's captures are high-quality camera JPEGs; condition B adds a *second* compression, unlike a real send, where the sender's file is usually the first-generation camera JPEG as well — here that is also true, but the dataset's capture distortions (blur, perspective, illumination) are the dominant degradation.
-* Capture-only and simulated inputs differ in resolution by design (native 3264–4128 px vs 1600 px). The simulated − capture-only differences therefore combine downscaling and JPEG compression; they are not attributable to compression alone. No resolution-matched control was run.
+* Capture-only and simulated inputs differ in resolution by design (native 3264–4128 px vs 1600 px). The simulated − capture-only differences therefore combine downscaling and JPEG compression; they are not attributable to compression alone. A resolution-matched resize-only control (Section 8.1) was run to separate the two effects.
 * OCR language is fixed to English (frozen setting), but the 10 receipts are French; absolute error rates on receipts are inflated and affect all configurations equally.
 * Only the 30 documents are independent units; intervals reflect this and are wide for small strata.
 * The artifact stage's quantization-aware evidence is nearly inactive on capture-only camera JPEGs (high quality tables) and active (severity saturated at 1.0) on the simulated files.

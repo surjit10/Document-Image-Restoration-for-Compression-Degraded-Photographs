@@ -1,0 +1,12 @@
+Written 2026-12-02 18:38:22 BEFORE the exploratory runs (explore_A, explore_B) produced results.
+Exploratory variants were suggested by existing ablations (A2 and A4 each beat C0 at ~1,600 px) - i.e. they were chosen after seeing
+SmartDoc-QA results, so they are NOT frozen-parameter results.
+Selection protocol: documents are split by number: dev = documents with EVEN id (D2,D4,...,D30), held-out test = ODD id.
+The configuration reported as "best" is the one with the lowest mean CER (PSM 11, failures counted as the unrestored input) on the DEV documents
+among {frozen C0 (native_full), scaled-geometry C0/A2/A24, scaled+illum151 C0/A24, V2 C0}; the reported improvement is its paired change on the TEST documents.
+
+--- Addendum written 2026-12-02 21:57:06 BEFORE the Sauvola window sweep produced results ---
+explore_D (scaled geometry + A2 + Sauvola window 25, k 0.15; V2's values, not tuned by me) gave a large gain (capture -0.313, sim -0.215 vs unrestored on 2500 images).
+Sweep: window in {35, 51, 75, 101}, k = 0.15, scaled geometry + A2, first 400 images of the seed-42 order, capture_only + sim_whatsapp_2026 (window 25 = explore_D on the same 400 images).
+Selection: the window with the lowest mean CER (PSM 11, failures as unrestored, average of the two conditions) on the DEV documents (even id) of those 400 images.
+Reported: that window's paired change on the TEST documents (odd id) and, if time allows, on the first 2500 images (dev/test split as before).

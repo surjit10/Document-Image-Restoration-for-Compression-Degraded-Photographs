@@ -1,0 +1,49 @@
+
+capture_only CER  (n=4260)  unrestored mean = 0.802
+  frozen C0                          mean 0.696  d -0.106 [-0.193,-0.015]  dev -0.136 test -0.076
+  frozen A2                          mean 0.888  d +0.086 [-0.090,+0.346]  dev +0.020 test +0.153  vs frozen C0: +0.192 [+0.045,+0.383]
+  scaled A2 (frozen Sauvola)         mean 0.556  d -0.245 [-0.331,-0.170]  dev -0.245 test -0.246  vs frozen C0: -0.140 [-0.200,-0.090]
+  D lenient (all processed)          mean 0.482  d -0.319 [-0.399,-0.248]  dev -0.328 test -0.311  vs frozen C0: -0.214 [-0.262,-0.167]
+  D strict (fallback = failure)      mean 0.492  d -0.310 [-0.385,-0.242]  dev -0.318 test -0.302  vs frozen C0: -0.204 [-0.255,-0.156]
+
+capture_only WER  (n=4260)  unrestored mean = 1.360
+  frozen C0                          mean 1.235  d -0.125 [-0.366,+0.105]  dev -0.225 test -0.026
+  D lenient                          mean 0.748  d -0.613 [-0.867,-0.373]  dev -0.657 test -0.569  vs frozen C0: -0.487 [-0.590,-0.389]
+  coverage: frozen C0 processed 95.2%, D processed 100.0% (strict 96.2%)
+
+sim_whatsapp_2026 CER  (n=4260)  unrestored mean = 0.697
+  frozen C0                          mean 0.637  d -0.060 [-0.082,-0.040]  dev -0.057 test -0.064
+  frozen A2                          mean 0.569  d -0.128 [-0.156,-0.100]  dev -0.118 test -0.138  vs frozen C0: -0.068 [-0.097,-0.041]
+  scaled A2 (frozen Sauvola)         mean 0.553  d -0.144 [-0.167,-0.120]  dev -0.134 test -0.155  vs frozen C0: -0.084 [-0.109,-0.061]
+  D lenient (all processed)          mean 0.480  d -0.218 [-0.244,-0.192]  dev -0.216 test -0.219  vs frozen C0: -0.158 [-0.185,-0.132]
+  D strict (fallback = failure)      mean 0.505  d -0.193 [-0.229,-0.157]  dev -0.192 test -0.193  vs frozen C0: -0.132 [-0.170,-0.098]
+  V2 C0                              mean 0.512  d -0.185 [-0.228,-0.143]  dev -0.183 test -0.188  vs frozen C0: -0.125 [-0.169,-0.085]
+
+sim_whatsapp_2026 WER  (n=4260)  unrestored mean = 0.866
+  frozen C0                          mean 0.859  d -0.007 [-0.044,+0.036]  dev -0.011 test -0.002
+  D lenient                          mean 0.735  d -0.131 [-0.174,-0.092]  dev -0.129 test -0.133  vs frozen C0: -0.125 [-0.146,-0.103]
+  coverage: frozen C0 processed 83.4%, D processed 100.0% (strict 83.4%)
+
+==== PSM 3 (every image) ====
+
+capture_only PSM 3 CER  (n=1500 images)  unrestored mean = 0.701
+  scaled A2 + Sauvola 25 (D)         mean 0.496  d -0.205 [-0.243,-0.173]  dev -0.215 test -0.194
+
+capture_only PSM 3 CER (both runs)  (n=1500)  unrestored mean = 0.701
+  scaled A2 (frozen Sauvola)         mean 0.575  d -0.127 [-0.166,-0.091]  dev -0.122 test -0.131
+  D                                  mean 0.496  d -0.205 [-0.243,-0.173]  dev -0.215 test -0.194  vs scaled A2 (frozen Sauvola): -0.078 [-0.111,-0.050]
+
+capture_only PSM 3 CER (frozen C0 available)  (n=1423)  unrestored mean = 0.690
+  frozen C0                          mean 0.641  d -0.049 [-0.071,-0.034]  dev -0.053 test -0.046
+  D                                  mean 0.479  d -0.211 [-0.244,-0.174]  dev -0.220 test -0.201  vs frozen C0: -0.162 [-0.199,-0.114]
+
+sim_whatsapp_2026 PSM 3 CER  (n=1500 images)  unrestored mean = 0.740
+  scaled A2 + Sauvola 25 (D)         mean 0.493  d -0.247 [-0.280,-0.220]  dev -0.258 test -0.236
+
+sim_whatsapp_2026 PSM 3 CER (both runs)  (n=1500)  unrestored mean = 0.740
+  scaled A2 (frozen Sauvola)         mean 0.571  d -0.169 [-0.201,-0.136]  dev -0.162 test -0.176
+  D                                  mean 0.493  d -0.247 [-0.280,-0.220]  dev -0.258 test -0.236  vs scaled A2 (frozen Sauvola): -0.078 [-0.110,-0.049]
+
+sim_whatsapp_2026 PSM 3 CER (frozen C0 available)  (n=1247)  unrestored mean = 0.692
+  frozen C0                          mean 0.603  d -0.089 [-0.121,-0.059]  dev -0.082 test -0.097
+  D                                  mean 0.432  d -0.260 [-0.278,-0.214]  dev -0.271 test -0.250  vs frozen C0: -0.171 [-0.202,-0.113]
