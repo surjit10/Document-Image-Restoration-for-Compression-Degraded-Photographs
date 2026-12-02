@@ -34,6 +34,13 @@ from src.stages.artifact_classical import (
 from src.stages.binarization import BinarizationConfig, process_binarization
 from src.stages.geometry import GeometryConfig, process_geometry
 from src.stages.illumination import IlluminationConfig, process_illumination
+from src.stages.enhanced import (
+    EnhancementConfig,
+    apply_quality_gate,
+    process_binarization_adaptive,
+    process_geometry_enhanced,
+    process_text_enhancement,
+)
 
 
 STAGE_ORDER = ("geometry", "illumination", "artifact_repair", "binarization")
@@ -58,6 +65,7 @@ class ClassicalPipelineConfig:
     artifact_evidence: ArtifactEvidenceConfig
     artifact_filter: ArtifactFilterConfig
     binarization: BinarizationConfig
+    enhancements: EnhancementConfig | None = None
 
     def __post_init__(self) -> None:
         if not self.purpose.strip():
@@ -303,14 +311,57 @@ def run_variant(
                 f"metadata={(height, width)}, image={image.shape[:2]}",
             )
 
+    enhancements = config.enhancements
+    runner_version = "2" if enhancements is not None else RUNNER_VERSION
+
     # Stage 1: geometry
     choice = variant.geometry
-    key = _chain(RUNNER_VERSION, array_key(image), "geometry", choice, asdict(config.geometry))
+    key = _chain(
+        runner_version,
+        array_key(image),
+        "geometry",
+        choice,
+        asdict(config.geometry),
+        (
+            {
+                "orientation": asdict(enhancements.orientation),
+                "page_mask": asdict(enhancements.page_mask),
+                "text_enhancement": (
+                    asdict(enhancements.text_enhancement)
+                    if enhancements.text_enhancement is not None
+                    else None
+                ),
+            }
+            if enhancements is not None
+            else None
+        ),
+    )
     identity = np.eye(3).tolist()
     geometry, _ = cache.get_or_run(
         key,
         lambda: (
-            process_geometry(image, config.geometry)
+            (
+                (
+                    process_text_enhancement(
+                        process_geometry_enhanced(
+                            image,
+                            config.geometry,
+                            enhancements.orientation,
+                            enhancements.page_mask,
+                        ),
+                        enhancements.text_enhancement,
+                    )
+                    if enhancements.text_enhancement is not None
+                    else process_geometry_enhanced(
+                        image,
+                        config.geometry,
+                        enhancements.orientation,
+                        enhancements.page_mask,
+                    )
+                )
+                if enhancements is not None
+                else process_geometry(image, config.geometry)
+            )
             if choice == StageChoice.CLASSICAL
             else _removed(image, source_to_canonical=identity),
             None,
@@ -329,19 +380,60 @@ def run_variant(
     source_to_canonical = np.asarray(transform_value, dtype=np.float64)
     current = geometry.image
     assert current is not None
+    page_mask = geometry.diagnostic_images.get("page_mask")
 
     # Stage 2: illumination
     choice = variant.illumination
-    key = _chain(key, "illumination", choice, asdict(config.illumination))
+    key = _chain(
+        key,
+        "illumination",
+        choice,
+        asdict(config.illumination),
+        (
+            {
+                "use_page_mask": enhancements.use_page_mask_for_illumination,
+                "require_page_mask": enhancements.require_page_mask_for_illumination,
+                "quality_gate": asdict(enhancements.quality_gate),
+            }
+            if enhancements is not None
+            else None
+        ),
+    )
     previous = current
+
+    def classical_illumination() -> tuple[StageResult, Any]:
+        if (
+            enhancements is not None
+            and enhancements.require_page_mask_for_illumination
+            and page_mask is None
+        ):
+            return (
+                StageResult(
+                    image=previous.copy(),
+                    status=StageStatus.FALLBACK,
+                    method=StageMethod.CLASSICAL,
+                    warnings=["illumination skipped because a required page mask was unavailable"],
+                    diagnostics={"fallback": "unchanged_input", "page_mask_required": True},
+                ),
+                None,
+            )
+        mask = (
+            page_mask
+            if enhancements is not None and enhancements.use_page_mask_for_illumination
+            else None
+        )
+        candidate = process_illumination(previous, config.illumination, mask)
+        if enhancements is not None:
+            candidate = apply_quality_gate(
+                "illumination", previous, candidate, mask, enhancements.quality_gate
+            )
+        return candidate, None
+
     illumination, _ = cache.get_or_run(
         key,
-        lambda: (
-            process_illumination(previous, config.illumination)
-            if choice == StageChoice.CLASSICAL
-            else _removed(previous),
-            None,
-        ),
+        classical_illumination
+        if choice == StageChoice.CLASSICAL
+        else lambda: (_removed(previous), None),
     )
     stages["illumination"] = illumination
     reason = _stage_failure("illumination", illumination, previous)
@@ -366,15 +458,34 @@ def run_variant(
                 transmitted_metadata, source_to_canonical, previous.shape[:2],
                 config.artifact_evidence,
             )
-            return process_artifact_repair(previous, evidence, config.artifact_filter), evidence
+            candidate = process_artifact_repair(previous, evidence, config.artifact_filter)
+            if enhancements is not None:
+                candidate = apply_quality_gate(
+                    "artifact_repair",
+                    previous,
+                    candidate,
+                    page_mask,
+                    enhancements.quality_gate,
+                )
+            return candidate, evidence
 
         artifact, evidence = cache.get_or_run(key, classical_artifact)
     elif choice == StageChoice.LEARNED:
         adapter = learned.artifact_repair
         key = _chain(key, "artifact_repair", choice, adapter.identity if adapter else None)
-        artifact, evidence = cache.get_or_run(
-            key, lambda: (_run_learned("artifact repair", adapter, previous), None)
-        )
+        def learned_artifact() -> tuple[StageResult, Any]:
+            candidate = _run_learned("artifact repair", adapter, previous)
+            if enhancements is not None:
+                candidate = apply_quality_gate(
+                    "artifact_repair",
+                    previous,
+                    candidate,
+                    page_mask,
+                    enhancements.quality_gate,
+                )
+            return candidate, None
+
+        artifact, evidence = cache.get_or_run(key, learned_artifact)
     else:
         key = _chain(key, "artifact_repair", choice)
         artifact, evidence = cache.get_or_run(key, lambda: (_removed(previous), None))
@@ -389,9 +500,32 @@ def run_variant(
     choice = variant.binarization
     previous = current
     if choice == StageChoice.CLASSICAL:
-        key = _chain(key, "binarization", choice, asdict(config.binarization))
+        key = _chain(
+            key,
+            "binarization",
+            choice,
+            asdict(config.binarization),
+            (
+                asdict(enhancements.adaptive_binarization)
+                if enhancements is not None
+                else None
+            ),
+        )
         binarization, _ = cache.get_or_run(
-            key, lambda: (process_binarization(previous, config.binarization), None)
+            key,
+            lambda: (
+                (
+                    process_binarization_adaptive(
+                        previous,
+                        config.binarization,
+                        enhancements.adaptive_binarization,
+                        page_mask,
+                    )
+                    if enhancements is not None
+                    else process_binarization(previous, config.binarization)
+                ),
+                None,
+            ),
         )
     elif choice == StageChoice.LEARNED:
         adapter = learned.binarization

@@ -36,3 +36,7 @@ outputs/**
 !outputs/**/.gitkeep
 
 .DS_Store
+
+# Local user-supplied images and generated development comparisons.
+reference/temp test data?/**
+
