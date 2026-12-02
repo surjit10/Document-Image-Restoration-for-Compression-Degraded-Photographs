@@ -155,3 +155,7 @@ ablations on this dataset (never run), results for the remaining 3,260 images.
 
 The 2048 px runs in this document are **preliminary, resource-constrained** experiments (2 GiB login-node limit). The definitive native-resolution evaluation, including the simulated-WhatsApp condition, C3/C4/C34, A1–A4 and the resolution-matched control, is in
 `docs/smartdoc_qa_complete_experimental_results.md`. The preliminary records are preserved unchanged under `outputs/smartdoc_qa/preliminary_2048px/`.
+
+## 8. Exploratory follow-up
+
+After the frozen native-resolution study, scale-normalised geometry (`GeometryConfig.working_long_edge`, `identity_fallback`), removal of the illumination stage and Sauvola 25/0.15 were explored (`configs/execution/c0_scaled_*.yaml`, matrix group `explore`, scripts `22`-`27`). These variants were designed after seeing SmartDoc-QA results and are **exploratory**; their selection used a pre-registered even/odd document dev/test split. Results, the pre-registration note and the window sweep are in `docs/smartdoc_qa_improved_variants/`, and the project report with the new Section 7 is `report/report_v2.pdf`.

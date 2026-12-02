@@ -203,6 +203,10 @@ The OCR smoke configuration is not a frozen research choice. The language and
 page-segmentation mode in `configs/ocr.yaml` intentionally remain unresolved
 until they are selected using genuine development data.
 
+## SmartDoc-QA study and report
+
+`docs/smartdoc_qa_integration.md` describes how the pipeline was run on SmartDoc-QA (Zenodo 5293201); the complete frozen-parameter results are in `docs/smartdoc_qa_complete_experimental_results.md`, and the exploratory improved variants (scale-normalised geometry, no illumination, larger Sauvola window) in `docs/smartdoc_qa_improved_variants/`. The project report is `report/report_v2.pdf` (source `report/report_v2.tex`). The SmartDoc-QA scripts are `scripts/09`-`27` and the Slurm jobs are in `slurm/`.
+
 ## Next required human decision
 
 Choose the primary messaging platform and record it in
