@@ -290,9 +290,7 @@ def build():
     add_text(s, LM, 2.49, 10.0, 0.67, "A stage-wise comparison of document image restoration for compression-degraded photographs",
              size=20, color=CREAM, font=HEAD, spacing=1.2)
     add_text(s, LM, 6.30, CW, 0.34, "Shourya Sarkar · Kushal Mukherjee · Surjit Mandal", size=16, color=PALE)
-    notes(s, "Introduce the team and the one-line idea: when you send a photo of a document on WhatsApp, the app quietly lowers its quality and OCR makes more mistakes. "
-             "We built a classical image-processing pipeline, compared it stage by stage with two pretrained neural networks, and tested everything on real WhatsApp photos and on a public 4,260-photo dataset. "
-             "Time plan: about 4 minutes of context (contributions, problem, motivation, background), the rest on results and what they mean.")
+    notes(s, "Good morning, everyone. We're going to talk about a small, everyday problem: what happens to a photo of a document when you send it on WhatsApp. You photograph a page, you hit send, and somewhere along the way the app quietly lowers the quality of your picture. A person can still read it, but a computer reading that text, OCR, starts making more mistakes. So we built a classical image-processing pipeline to repair these photos, we compared it stage by stage against two pretrained neural networks, and we tested everything on real WhatsApp photos and on a public dataset of more than four thousand photos. I'll spend the first few minutes on the background, and then most of our time on the results and what they actually mean.")
 
     # 2 ── Individual contributions -----------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -318,9 +316,7 @@ def build():
     add_text(s, LM, 6.15, CW, 0.5, "Shared by all three: project design and decisions, data collection and transcripts, experiments, the report and this talk.",
              size=15, color=NAVY)
     footer(s, k)
-    notes(s, "Each of us owned one third of the system. Surjit built the classical pipeline stages and the learned-model adapters. Kushal built the evaluation harness, the pair registration and the WhatsApp channel simulator. "
-             "Shourya ran the large SmartDoc-QA experiments on the cluster and led the scale and improvement study. The split follows the repository history; the data collection, planning, report and talk were shared. "
-             "(Edit this slide if your own split differs.) About 30 seconds.")
+    notes(s, "First, who did what. We split the work into three roughly equal parts. Surjit built the classical pipeline stages and the adapters that plug in the two neural models. Kushal built the evaluation side: the code that matches each sent photo to its original, the OCR scoring, and the simulator that imitates the WhatsApp channel. And I ran the big SmartDoc-QA experiments on the university cluster and led the study at the end on how to improve the results. The data collection, the report and this talk we did together. [Edit this slide if your real split is different.]")
 
     # 3 ── Problem statement ------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -340,8 +336,7 @@ def build():
              "**Our problem:** restore such photos so a machine can read them, and find out, stage by stage, whether a learned model beats classical image processing.",
              size=17, color=CREAM, anchor="m", spacing=1.25)
     footer(s, k)
-    notes(s, "People photograph forms, notes and textbook pages and send them on WhatsApp. By default WhatsApp applies four lossy steps: it shrinks the image, recompresses it at lower JPEG quality, halves the colour resolution and strips metadata. "
-             "Text is the worst-affected content, because letter strokes are exactly the high-frequency detail JPEG throws away. So our problem has two parts: how much can we restore, and does a learned model do better than a classical method for each stage. About 45 seconds.")
+    notes(s, "Let's start with the problem. People photograph forms, notes and textbook pages all the time and send them on WhatsApp. What many people don't realise is that WhatsApp changes the picture in four ways. It shrinks it, it saves it again as a lower-quality JPEG, it stores the colour at half the resolution, and it removes the hidden metadata. Now, text suffers the most from this. A letter is a sharp edge, and sharp edges are exactly the fine detail that JPEG throws away first. So our problem really has two parts. How much of the damage can we undo? And for each repair step, does a modern learned model do a better job than a classical method?")
 
     # 4 ── Motivation -------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -357,9 +352,7 @@ def build():
     add_text(s, LM, 5.35, CW, 0.9, "We judge success by OCR accuracy, not by how the image looks: the goal of a document is to be read.",
              size=18, color=NAVY, font=HEAD, bold=True, spacing=1.25)
     footer(s, k)
-    notes(s, "Why care? Photographed documents are everywhere, and the degradation is invisible to a human but costly for a machine. "
-             "The engineering question is also practical: a classical pipeline runs in a fraction of a second on a CPU, while the neural models need hundreds of megabytes, a GPU for speed, and can fail without warning. "
-             "That is why we measure OCR accuracy rather than pixel fidelity. About 45 seconds.")
+    notes(s, "So why does this matter? Because photographed documents are everywhere, and this damage is almost invisible to a person but expensive for a machine. There is also a practical engineering question behind it. A classical pipeline runs in a fraction of a second on an ordinary CPU. The neural models need hundreds of megabytes, ideally a GPU, and, as we'll see, they can fail without telling you. That is also why we judge everything by OCR accuracy and not by how nice the picture looks. If the computer reads the text correctly, the restoration was useful.")
 
     # 5 ── Background 1: the channel ----------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -377,8 +370,7 @@ def build():
              size=15, color=NAVY)
     add_text(s, LM, 5.6, CW, 0.6, "Two harsher presets (1024 px / quality 35 and 800 px / quality 20) stress-test the pipeline beyond today’s WhatsApp.", size=14, color=SLATE)
     footer(s, k)
-    notes(s, "We photographed 24 textbook pages on a phone, sent each through WhatsApp in normal image mode and downloaded what arrived. Reading the JPEG headers tells us exactly what WhatsApp did: it resized to at most 1600 pixels, "
-             "doubled the DC quantisation step and roughly tripled the average step, which is roughly JPEG quality 90 down to 70, and kept 4:2:0 colour. We turned this into a simulator so the same transform can be applied to any photo. About 45 seconds.")
+    notes(s, "To study this properly we needed real data. We photographed twenty-four textbook pages with a phone, sent each one through WhatsApp in normal image mode, and downloaded what arrived. By reading the JPEG headers of the before and after files we could see exactly what WhatsApp did. The long side was cut to at most sixteen hundred pixels. The main quantisation step was doubled and the average step roughly tripled, which is about JPEG quality ninety going down to seventy. And the colour stayed at half resolution. We then turned those measurements into a simulator, so the same transformation can be applied to any photo. That will matter later, when we use a big public dataset.")
 
     # 6 ── Background 2: pipeline and configurations ------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -397,9 +389,7 @@ def build():
     add_text(s, LM, 5.85, CW, 0.7, "**FBCNN** (ICCV 2021): blind JPEG artifact removal.   **DE-GAN** (TPAMI 2022): GAN binarisation trained on DIBCO.   Both pretrained, inference only, checkpoint hashes verified.",
              size=13, color=SLATE)
     footer(s, k)
-    notes(s, "Stage 1 finds the page and straightens it, with a deskew fallback. Stage 2 divides out uneven lighting. Stage 3 smooths JPEG block edges, with strength set by the file's own quantisation table. Stage 4 turns the page black and white with a local threshold. "
-             "We wrote the geometry, binarisation and artifact repair ourselves. To compare with learned methods without testing all 16 combinations, we hold every stage classical and swap one at a time: C3 uses FBCNN for stage 3, C4 uses DE-GAN for stage 4, C34 uses both. "
-             "The A1 to A4 ablations remove each classical stage in turn. About 60 seconds.")
+    notes(s, "Here is our method. The classical pipeline has four stages, in this order. Stage one finds the page and straightens it, and if it can't find the page outline it falls back to just correcting the tilt. Stage two removes uneven lighting by estimating the shadow and dividing it out. Stage three gently smooths the JPEG block edges, and how strongly it smooths depends on the file's own compression settings. Stage four turns the page into pure black and white with a local threshold. We wrote the geometry, the artifact repair and the binarisation code ourselves. To compare with learned methods without testing every possible combination, we keep everything classical and swap in one neural model at a time. C3 uses FBCNN for stage three, C4 uses DE-GAN for stage four, and C34 uses both. And the ablations A1 to A4 do the opposite: they remove one classical stage at a time, so we can see which stages really matter.")
 
     # 7 ── Comparison with original results (optional) ----------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -412,8 +402,7 @@ def build():
     add_text(s, LM, 5.75, CW, 0.7, "The original papers report pixel-level metrics on their own benchmarks, so this is a comparison of behaviour on a new task (OCR on real phone photos), not of numbers.",
              size=14, color=SLATE)
     footer(s, k)
-    notes(s, "This slide is optional context. We did not reproduce the published numbers; those papers measure pixel fidelity on their own benchmarks. We tested whether the two models help on a different and practical task, OCR on phone photos. "
-             "FBCNN, which is built for JPEG artifacts, matches our cheap classical repair. DE-GAN, strong on DIBCO scans, does not transfer and makes OCR worse. SmartDoc-QA was published as a quality-assessment dataset; we use it as a restoration benchmark. About 40 seconds.")
+    notes(s, "A quick word on how this relates to the original papers. We did not try to reproduce their published numbers, because those papers measure pixel quality on their own benchmarks. We asked a different, more practical question: do these models help OCR on phone photos? FBCNN, which was designed for JPEG artifacts, ends up matching our cheap classical repair. DE-GAN is strong on scanned historical documents, but it does not carry over to phone photos, and it actually makes OCR worse. And SmartDoc-QA was published as a quality-assessment dataset; we use it here as a restoration benchmark.")
 
     # 8 ── Setup --------------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -434,9 +423,7 @@ def build():
               "**Statistics:** paired differences with 95% bootstrap intervals; on SmartDoc-QA the bootstrap resamples the 30 documents."],
              size=14, color=SLATE, space_after=6)
     footer(s, k)
-    notes(s, "Four pieces of evidence. One: 24 real pages, 8 used to choose the OCR setting, 16 held out and never touched. Two: the same pages under harsher simulated compression. Three: SmartDoc-QA, 4,260 photos at full resolution, "
-             "each tested as captured, through our simulated WhatsApp channel, and with a resize-only control that separates downscaling from JPEG compression. Four: an exploratory study, clearly labelled, that tries to fix what the SmartDoc-QA results exposed. "
-             "CER is the share of wrong characters; paired differences below zero mean the pipeline helps. About 45 seconds.")
+    notes(s, "So how did we test all this? We have four pieces of evidence. One: our twenty-four real pages. Eight were used to choose the OCR setting, and sixteen were held out and never touched until the end. Two: the same pages under harsher simulated compression. Three: SmartDoc-QA, four thousand two hundred and sixty photos at full resolution, each tested as captured, through our simulated WhatsApp channel, and with a resize-only control that separates the effect of shrinking from the effect of compression. Four: a final exploratory study, clearly labelled as such, that tries to fix what SmartDoc-QA exposed. Our score throughout is the character error rate, the share of characters OCR gets wrong. When we compare two methods we do it on the same images, and a difference below zero means the pipeline helped.")
 
     # 9 ── Headline (dark) ---------------------------------------------------------------------------------------------
     s = new_slide(prs, dark=True); k = nxt()
@@ -445,8 +432,7 @@ def build():
     add_text(s, LM, 3.17, 10.7, 0.34, "Mean character error rate, WhatsApp input → classical pipeline (C0). 15 of 16 pages improved.", size=16, color=PALE)
     add_text(s, LM, 4.2, 10.7, 1.5, ["Frozen settings, pages never used for any decision.", "About a 29% relative reduction, in 0.2 seconds per page on a laptop CPU."], size=18, color=CREAM, space_after=8)
     add_text(s, LM, 6.38, CW, 0.26, "Paired difference −0.155, 95% CI [−0.245, −0.080], Wilcoxon p = 0.0002. Frozen setting (PSM 11).", size=12, color=PALE)
-    notes(s, "This is the main result on the 16 pages we never used for any decision. Character errors fall from about 54 percent to 38 percent, roughly a 29 percent relative reduction, and 15 of the 16 pages improve. "
-             "The paired difference is minus 0.155 with an interval that excludes zero. It takes a fifth of a second per page on a laptop. About 30 seconds.")
+    notes(s, "This is the main result, measured on the sixteen pages we never used for any decision. The character error rate drops from about fifty-four percent to thirty-eight percent. That is roughly a twenty-nine percent relative reduction, and fifteen of the sixteen pages improve. The paired difference is minus 0.155, and its confidence interval stays below zero, so this is not luck. And it takes about a fifth of a second per page on a laptop.")
 
     # 10 ── Table of every configuration -------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -459,8 +445,7 @@ def build():
             ["A3 · no artifact repair", "0.382", "−0.000 vs C0", "14 / 16", "0.15 s"], ["A4 · no binarisation", "0.378", "−0.004 vs C0", "14 / 16", "0.16 s"]]
     add_table(s, LM, 1.92, 11.6, [3.6, 1.2, 2.8, 2.2, 1.8], rows, size=13, row_h=0.35, highlight=(3,))
     footer(s, k, note="Lower CER is better · negative Δ is better")
-    notes(s, "Read the table in three lines. One: FBCNN gives exactly the same accuracy as our classical repair, but takes 27 seconds instead of 0.2. Two: DE-GAN makes things much worse and is worse than doing nothing on most pages. "
-             "Three: in the ablations, only removing geometry costs accuracy significantly on these pages; the other stages make no measurable difference once the page is straightened. About 60 seconds.")
+    notes(s, "This table has a lot of numbers, so let me read it in three lines. First, FBCNN gives exactly the same accuracy as our classical repair, but it takes twenty-seven seconds instead of point two. Second, DE-GAN makes things much worse. It is worse than doing nothing on most pages; only two of the sixteen improved. Third, look at the ablations. Only removing geometry costs us accuracy in a significant way. Once the page is straightened, the other stages make no measurable difference on these pages.")
 
     # 11 ── Example WA_0006 ----------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -469,8 +454,7 @@ def build():
     add_text(s, LM, 5.95, CW, 0.7, "WA_0006 · WhatsApp input → C0 classical → C3 FBCNN → C4 DE-GAN. An 11° deskew plus binarisation takes CER from 1.00 to 0.10 (C0); DE-GAN only reaches 0.31. Exploratory mode-3 run.",
              size=13, color=SLATE)
     footer(s, k)
-    notes(s, "This page was photographed at a steep angle next to a keyboard. On the WhatsApp image OCR returned essentially nothing usable, CER 1.0. The classical pipeline rotated it by 11 degrees and removed the shading, and CER fell to 0.10. "
-             "FBCNN gives the same result. DE-GAN, on the right, only reaches 0.31. About 30 seconds.")
+    notes(s, "Here is what that looks like on a real page. This one was photographed at a steep angle, next to a keyboard. On the WhatsApp image, OCR returned essentially nothing usable; the error rate is 1.0. Our pipeline rotated the page by eleven degrees and removed the shading, and the error rate falls to 0.10. FBCNN gives the same result. And DE-GAN, on the right, only gets down to 0.31.")
 
     # 12 ── Why DE-GAN fails -----------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -486,8 +470,7 @@ def build():
         add_text(s, 7.51, y, 5.1, 0.9, f"**{h}**{b}", size=15, color=SLATE, spacing=1.25)
         y += 1.08
     footer(s, k)
-    notes(s, "Top row: the WhatsApp text, blurred and tilted. Middle: after our classical pipeline the characters are crisp and separated. Bottom: DE-GAN makes strokes thick and blobby so neighbouring letters merge. "
-             "It was trained on historical document scans from the DIBCO benchmarks, a very different domain, and it never reports a problem. About 40 seconds.")
+    notes(s, "Why does DE-GAN fail? Let's zoom in on one paragraph. At the top you see the WhatsApp text: blurred and tilted. In the middle, after our classical pipeline, the characters are crisp and separate. At the bottom, DE-GAN makes the strokes thick and blobby, and neighbouring letters merge into each other, so OCR can't separate them. The model was trained on scanned historical documents from the DIBCO benchmarks, which is a very different kind of image. And the worrying part is that it never reports a problem; the output just looks confident.")
 
     # 13 ── Harsher channels ----------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -498,8 +481,7 @@ def build():
     add_text(s, LM, 4.7, CW, 1.2, "This is the only setting where FBCNN beats classical repair with statistical support, and by less than 0.01 CER. DE-GAN stays clearly harmful. Ceiling CER is 0.527 throughout.",
              size=15, color=SLATE)
     footer(s, k, note="Negative Δ is better · all intervals in the report")
-    notes(s, "We pushed the same 24 originals through two stronger compression settings. Now compression clearly costs accuracy: the baseline rises from 0.531 to 0.575 and then 0.700. The classical pipeline still helps but recovers less as the damage grows. "
-             "This is also the only setting where FBCNN beats the classical repair with statistical support, but by less than one hundredth of CER. About 40 seconds.")
+    notes(s, "Next we pushed the same twenty-four originals through two stronger compression settings. Now compression clearly costs accuracy. The baseline error rises from 0.531 to 0.575, and then to 0.700. The classical pipeline still helps, but it recovers less and less as the damage grows. This is also the only setting where FBCNN beats the classical repair with statistical support, but the advantage is less than one hundredth of an error rate. So even here, it's a very small gain.")
 
     # 14 ── SmartDoc-QA frozen -----------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -508,8 +490,7 @@ def build():
     add_text(s, LM, 5.75, CW, 0.9, ["C0 lowers CER in every condition (native −0.111, simulated −0.072, resize-only −0.090); DE-GAN raises it in every condition (+0.224, +0.133, +0.129).",
                                      "FBCNN equals classical repair except on simulated WhatsApp, where it is slightly better (−0.016)."], size=14, color=NAVY, space_after=4)
     footer(s, k, note="Change in mean CER vs. unrestored · negative is better · frozen pipeline, PSM 11")
-    notes(s, "Shourya ran all 4,260 SmartDoc-QA photos on the university cluster, with no item-level errors. Each photo was tested as captured at full resolution, through our simulated WhatsApp channel, and with a resize-only control. "
-             "Every dot is a configuration; left of zero means better than doing nothing. The classical pipeline helps in all three conditions; DE-GAN hurts in all three. FBCNN equals the classical repair except for the simulated channel where it is slightly better. About 50 seconds.")
+    notes(s, "Now the large experiment. I ran all four thousand two hundred and sixty SmartDoc-QA photos on the university cluster, and there were no item-level errors. Each photo was tested three ways: as captured at full resolution, through our simulated WhatsApp channel, and with the resize-only control. In this chart, each dot is a configuration, and left of zero means better than doing nothing. The classical pipeline helps in all three conditions. DE-GAN hurts in all three. And FBCNN equals the classical repair, except on the simulated channel, where it is slightly better.")
 
     # 15 ── Resize vs compression ---------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -526,9 +507,7 @@ def build():
               "**Coverage is the weak spot:** Stage 1 fails on 14% of receipts at native size and 50% after the simulated channel; failures are flagged, never silent."],
              size=15, color=SLATE, space_after=7)
     footer(s, k)
-    notes(s, "A surprising result: the simulated WhatsApp photos read better than the originals. The resize-only control explains why: downscaling alone helps by 0.11 CER, while JPEG compression alone costs only 0.005. "
-             "So the channel effect is the resize, and we must not read it as 'compression helps'. Our pipeline parameters were tuned for 1,600-pixel pages; at full resolution they are mismatched. "
-             "The page outline is found for only 417 of 2,840 documents at native size versus 1,978 at 1,600 pixels, and stage effects change sign. That mismatch is what the exploratory study targets. About 60 seconds.")
+    notes(s, "Here is a result that surprised us. The simulated WhatsApp photos read better than the original photos. Did compression help? No. The resize-only control explains it. Shrinking the image alone helps by 0.11, while JPEG compression alone costs only 0.005. So the channel effect is really just the resize. Our pipeline's parameters were tuned for pages of about sixteen hundred pixels, so at full resolution they don't fit. You can see it in the page detection: the page outline is found for only 417 of 2,840 documents at native size, but for 1,978 at sixteen hundred pixels. And the effect of individual stages even changes sign. That mismatch is exactly what our final study goes after.")
 
     # 16 ── Running time ------------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -545,8 +524,7 @@ def build():
              size=15, color=SLATE)
     add_text(s, LM, 5.35, CW, 0.9, "At 12 megapixels the frozen classical pipeline takes several seconds per image (about 7 s median in a 12-image sample) versus about 1 s at 1,600 px.", size=14, color=SLATE)
     footer(s, k, note="Median pipeline time per page, laptop CPU, OCR excluded · 16 held-out pages")
-    notes(s, "Running time was measured for every configuration. The classical pipeline cleans a page in about a fifth of a second on a normal laptop. FBCNN takes 27 seconds for the same accuracy, roughly 130 times longer, and DE-GAN about 9 seconds while making things worse. "
-             "On a GPU the learned stages are faster, 24 times for FBCNN and 5 times for DE-GAN on test crops, but the classical pipeline needs no GPU. About 30 seconds.")
+    notes(s, "A word on running time, which we measured for every configuration. The classical pipeline cleans a page in about a fifth of a second on a normal laptop. FBCNN needs twenty-seven seconds for the same accuracy, around a hundred and thirty times longer. DE-GAN takes about nine seconds, while making things worse. On a GPU the neural models speed up, about twenty-four times for FBCNN and five times for DE-GAN on our test crops, but the classical pipeline doesn't need a GPU at all.")
 
     # 17 ── Failure analysis -------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -562,8 +540,7 @@ def build():
         add_text(s, 6.5, y, 6.1, 0.95, t, size=14, color=SLATE, spacing=1.25)
         y += 1.06
     footer(s, k)
-    notes(s, "Two of the 24 real pages got worse. On WA_0022 the photo had strong perspective, but the page detector found no complete page outline, so only a 5 degree deskew ran, and binarisation then turned the background clutter into big black regions. "
-             "On SmartDoc-QA the stage-1 failures are mostly small receipts. The important point is that the classical pipeline fails visibly, so a real app can fall back to the original image. About 40 seconds.")
+    notes(s, "Now let's be honest about failures. Two of the twenty-four real pages got worse. Take WA_0022. The photo had strong perspective, but the page detector couldn't find a complete page outline, so only a five-degree tilt correction ran. Then binarisation turned the cloth texture and the neighbouring page into big black regions, and OCR tried to read them as text. On SmartDoc-QA the failures happen in stage one, and they are mostly small receipts. The important point is that the classical pipeline fails visibly. It tells you it failed, so a real app could simply fall back to the original image.")
 
     # 18 ── Exploratory: the idea ------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -582,8 +559,7 @@ def build():
               "**Safeguard:** choose on even-numbered documents, report on odd-numbered ones; the rule was written down before the runs finished."],
              size=15, color=CREAM, space_after=6, anchor="m")
     footer(s, k)
-    notes(s, "The SmartDoc-QA ablations showed that removing illumination or binarisation helped at 1,600 pixels but hurt at native size, which points at pixel-scale parameters. So we tried three changes: detect the page at 1,600 pixels and then at full size and process at the scale the parameters were chosen for; "
-             "drop the illumination stage, whose kernel is far too small for 12-megapixel pages; and use a larger Sauvola window. Be clear that this is exploratory: we designed it after seeing these results, so we guard it with a document split chosen in advance. About 50 seconds.")
+    notes(s, "This brings us to the exploratory part. In the SmartDoc-QA ablations, removing the illumination stage or the binarisation stage helped at sixteen hundred pixels but hurt at full size. The same method, opposite effect. That points at parameters measured in pixels. So we tried three changes. One, detect the page at sixteen hundred pixels first, then at full size, and process at the scale the parameters were chosen for. Two, drop the illumination stage, whose kernel is far too small for a twelve-megapixel page. Three, use a larger Sauvola window. I want to be very clear: this is exploratory. We designed it after seeing the results, so we protect it with a document split that we fixed in advance.")
 
     # 19 ── Exploratory: results ---------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -594,9 +570,7 @@ def build():
     add_text(s, 8.35, 4.75, 4.45, 1.5, ["vs. frozen C0: **−0.214** [−0.262, −0.167] native, **−0.158** [−0.185, −0.132] simulated.", "100% of images processed; WER 1.36 → 0.75 (native)."],
              size=13, color=SLATE, space_after=4)
     footer(s, k, note="Change in mean CER vs. unrestored input · negative is better · 95% document bootstrap · PSM 11")
-    notes(s, "On all 4,260 images, the best exploratory variant, scale-normalised geometry without illumination and with Sauvola window 25, lowers CER by 0.32 on native captures and 0.22 on simulated WhatsApp photos, against 0.11 and 0.06 for the frozen pipeline. "
-             "Compared directly with the frozen C0 that is an improvement of 0.214 and 0.158 with intervals that exclude zero. It also processes every image and cuts word errors from 1.36 to 0.75 on native captures. "
-             "The experimental V2 schema is the closest competitor on simulated photos but cannot handle native resolution. About 60 seconds.")
+    notes(s, "Here are the results, on all four thousand two hundred and sixty images. The best variant, with scale-normalised geometry, no illumination stage and a Sauvola window of twenty-five, lowers the error rate by 0.32 on native captures and 0.22 on simulated WhatsApp photos. The frozen pipeline manages 0.11 and 0.06. Compared directly with the frozen pipeline, that is an improvement of 0.214 and 0.158, and the intervals exclude zero. It also processes every image, and it cuts word errors from 1.36 to 0.75 on native captures. The closest competitor is the experimental V2 pipeline on simulated photos, but it can't handle native resolution.")
 
     # 20 ── Exploratory: robustness --------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -615,8 +589,7 @@ def build():
               "**Not tested yet:** the 24 real WhatsApp pages and any new dataset. Only 30 documents, so we call this a strong hypothesis, not a frozen result."],
              size=14, color=SLATE, space_after=7)
     footer(s, k)
-    notes(s, "We checked the result three ways. First, development and held-out documents agree to within 0.02. Second, under a different Tesseract page-segmentation mode, PSM 3, on 1,500 images the improvement is the same size. Third, the result does not depend on the exact Sauvola window. "
-             "We also report a strict count that treats fallback images as failures. Be honest about two limits: a large part of the native gain is simply working at 1,600 pixels, and we have not yet tested the new settings on the real WhatsApp pages or on a new dataset. About 50 seconds.")
+    notes(s, "How much should we trust that? We checked three ways. First, the development and the held-out documents agree to within 0.02. Second, with a different Tesseract page-segmentation mode, PSM 3, on fifteen hundred images, the improvement is the same size. Third, the result doesn't depend on the exact Sauvola window. We also report a strict count that treats fallback images as failures. But there are two limits you should know about. A large part of the native gain is simply working at sixteen hundred pixels. And we haven't yet tested these settings on the real WhatsApp pages or on a brand-new dataset.")
 
     # 21 ── Classical vs learned beyond accuracy ---------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -627,8 +600,7 @@ def build():
             ["Generalisation", "Works on phone photos as is; scale-sensitive parameters", "DE-GAN does not transfer from DIBCO"]]
     add_table(s, LM, 1.98, CW, [2.2, 4.8, 4.9], rows, size=14, row_h=0.5, bold_first_col=True, align=["l", "l", "l"])
     footer(s, k)
-    notes(s, "The proposal promised a comparison beyond raw accuracy. Classical wins or ties on every row. The most important practical difference is failure behaviour: our stages know when they fail, for example when no page is found, and fall back, "
-             "while the learned stages fail silently with plausible but wrong output. The classical pipeline's weak spot, which our study exposed, is that its pixel-scale parameters depend on resolution. About 40 seconds.")
+    notes(s, "Now, the comparison beyond accuracy, which the proposal promised. Classical wins or ties on every row. The most important practical difference is how they fail. Our classical stages know when they fail, for example when no page is found, and they fall back. The learned stages fail silently, with output that looks plausible but is wrong. The classical pipeline's weak spot, which this study exposed, is that its pixel-scale parameters depend on image resolution.")
 
     # 22 ── Limitations --------------------------------------------------------------------------------------------------------------------------
     s = new_slide(prs); k = nxt()
@@ -641,8 +613,7 @@ def build():
               "Only 30 independent documents, so intervals are wide for small subgroups."],
              size=16, color=SLATE, bullet=True, space_after=9)
     footer(s, k)
-    notes(s, "Be upfront about these. We collected 24 real pairs instead of the 80 to 100 planned, and only printed textbook pages. SmartDoc-QA makes up for the scale, but its WhatsApp step is simulated. The OCR setting was chosen on a small set of pages and the "
-             "SmartDoc-QA receipts are French but read with an English model. The improved variants are exploratory. And there are only 30 independent documents. About 30 seconds.")
+    notes(s, "Let's be upfront about the limitations. We collected twenty-four real pairs instead of the eighty to a hundred that were planned, and only printed textbook pages. SmartDoc-QA makes up for the scale, but its WhatsApp step is simulated. The OCR setting was chosen on a small set of pages, and the SmartDoc-QA receipts are French but were read with an English model. The improved variants are exploratory. And there are only thirty independent documents, so the confidence intervals are fairly wide.")
 
     # 23 ── Takeaways (dark) --------------------------------------------------------------------------------------------------------------------------
     s = new_slide(prs, dark=True); k = nxt()
@@ -658,16 +629,14 @@ def build():
         add_text(s, x + 0.22, 2.25, 2.3, 0.9, h, size=18, color=CREAM, bold=True, font=HEAD, spacing=1.15)
         add_text(s, x + 0.22, 3.3, 2.3, 1.9, b, size=14, color=PALE)
     add_text(s, LM, 5.7, CW, 0.7, "Next: confirm the scale-normalised variant on new real transmitted pages and add page detection that copes with small or partly visible pages.", size=15, color=AMBER)
-    notes(s, "Four messages. One: a classical pipeline is enough to make WhatsApp document photos much more readable, and it is fast. Two: the learned models did not justify their cost here; FBCNN matches the classical stage and DE-GAN hurts. "
-             "Three: WhatsApp's own compression matters little; capture conditions and especially resolution matter. Four: fixing the scale mismatch gave a further large gain, but it is exploratory and the next step is confirming it on new real pages. About 45 seconds.")
+    notes(s, "So, four take-home messages. One: a classical pipeline is enough to make WhatsApp document photos much more readable, and it's fast. Two: the learned models didn't justify their cost here. FBCNN only matches the classical stage, and DE-GAN hurts. Three: WhatsApp's own compression matters surprisingly little. Capture conditions, and especially resolution, matter more. Four: fixing the scale mismatch gave a further large gain, but it's exploratory, and the next step is to confirm it on new real pages.")
 
     # 24 ── Thank you ----------------------------------------------------------------------------------------------------------------------------------
     s = new_slide(prs, dark=True); nxt()
     eyebrow(s, "Classical vs. Learned · DIP project", dark=True); title(s, "Thank you. Questions?", size=60, dark=True, y=1.37, h=0.99)
     add_text(s, LM, 5.96, CW, 0.34, "Shourya Sarkar · Kushal Mukherjee · Surjit Mandal", size=16, color=PALE)
     add_text(s, LM, 6.38, CW, 0.26, "Code: github.com/surjit10/Document-Image-Restoration-for-Compression-Degraded-Photographs", size=12, color=PALE)
-    notes(s, "Likely questions. Why OCR and not PSNR? Because readability is the goal. Why does DE-GAN fail? Wrong training domain: DIBCO historical scans. Why not report the recovery fraction? Ceiling and baseline are almost equal on real WhatsApp pages, which makes the ratio unstable. "
-             "Is the improvement real? It holds on held-out documents and under a second OCR setting, but it is exploratory and needs confirming on new real pages. Where is the code? On GitHub, link on the slide.")
+    notes(s, "That's our work. Thank you for listening, and we'd be happy to take questions. [If asked: Why OCR and not PSNR? Because readability is the goal. Why does DE-GAN fail? Wrong training domain: DIBCO historical scans. Why no recovery fraction? Ceiling and baseline are almost equal on real pages, so the ratio is unstable. Is the improvement real? It holds on held-out documents and under a second OCR setting, but it's exploratory. Where's the code? On GitHub, link on the slide.]")
 
     prs.save(OUT)
     print("saved", OUT, "slides:", len(prs.slides))
